@@ -3,7 +3,8 @@
 App Android personal para registrar apuestas, liquidarlas y consultarlas para tomar decisiones.
 
 - Android 11 (API 30) o superior, sin internet, con clave
-- Kotlin, Jetpack Compose, Room, Clean Architecture
+- Kotlin, Jetpack Compose, Clean Architecture
+- Room 3 y Vico para gráficos
 - Compilación en GitHub Actions
 
 ## Instalación (disponible desde la fase 0)

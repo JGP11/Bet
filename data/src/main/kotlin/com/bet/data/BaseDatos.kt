@@ -1,0 +1,39 @@
+package com.bet.data
+
+import androidx.room3.*
+
+@Entity(tableName = "cuenta")
+data class CuentaE(@PrimaryKey(autoGenerate = true) val id: Long, val nombre: String, val moneda: String)
+
+@Entity(tableName = "movimiento")
+data class MovimientoE(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val cuentaId: Long, val tipo: String, val centimos: Long, val fecha: String,
+)
+
+@Dao
+interface BetDao {
+    @Query("SELECT * FROM cuenta ORDER BY nombre") suspend fun cuentas(): List<CuentaE>
+    @Query("SELECT * FROM movimiento ORDER BY fecha DESC, id DESC") suspend fun movimientos(): List<MovimientoE>
+    @Insert suspend fun insertar(c: CuentaE)
+    @Insert suspend fun insertar(m: MovimientoE)
+    @Update suspend fun actualizar(c: CuentaE)
+    @Update suspend fun actualizar(m: MovimientoE)
+    @Delete suspend fun borrar(c: CuentaE)
+    @Delete suspend fun borrar(m: MovimientoE)
+    @Query("DELETE FROM cuenta") suspend fun vaciarCuentas()
+    @Query("DELETE FROM movimiento") suspend fun vaciarMovimientos()
+
+    @Transaction
+    suspend fun reemplazar(cuentas: List<CuentaE>, movimientos: List<MovimientoE>) {
+        vaciarMovimientos()
+        vaciarCuentas()
+        cuentas.forEach { insertar(it) }
+        movimientos.forEach { insertar(it) }
+    }
+}
+
+@Database(entities = [CuentaE::class, MovimientoE::class], version = 1, exportSchema = false)
+abstract class BetDb : RoomDatabase() {
+    abstract fun dao(): BetDao
+}

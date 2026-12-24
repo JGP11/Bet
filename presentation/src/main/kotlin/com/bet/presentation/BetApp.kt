@@ -1,14 +1,13 @@
 package com.bet.presentation
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bet.domain.Acceso
+import com.bet.domain.Repositorio
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 private val Grafito = Color(0xFF3A3D42)
 private val Fondo = Color(0xFFF4F5F7)
@@ -22,19 +21,17 @@ private val Colores = lightColorScheme(
 )
 
 @Composable
-fun BetApp() = MaterialTheme(colorScheme = Colores) {
+fun BetApp(repo: Repositorio, acceso: Acceso) = MaterialTheme(colorScheme = Colores) {
+    val vm = viewModel { BetViewModel(repo, acceso) }
     Surface(Modifier.fillMaxSize(), color = Fondo) {
-        Column(Modifier.safeDrawingPadding().padding(20.dp)) {
-            Text("bet", fontSize = 28.sp)
-            Spacer(Modifier.height(20.dp))
-            Column(
-                Modifier.fillMaxWidth()
-                    .background(Grafito, RoundedCornerShape(20.dp))
-                    .padding(24.dp)
-            ) {
-                Text("Saldo", color = Plata)
-                Text("0,00", color = Color.White, fontSize = 36.sp)
-            }
+        Box(Modifier.safeDrawingPadding()) {
+            if (vm.abierto) Principal(vm) else Bloqueo(vm)
+        }
+        vm.aviso?.let {
+            AlertDialog(
+                onDismissRequest = { vm.aviso = null }, text = { Text(it) },
+                confirmButton = { TextButton({ vm.aviso = null }) { Text("Entendido") } },
+            )
         }
     }
 }

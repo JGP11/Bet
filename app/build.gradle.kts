@@ -5,7 +5,7 @@ plugins {
 val firma = System.getenv("KEYSTORE_PATH")
 android {
     namespace = "com.bet.app"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "com.bet.app"
         minSdk = 30

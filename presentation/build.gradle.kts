@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "com.bet.presentation"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig { minSdk = 30 }
     buildFeatures { compose = true }
 }

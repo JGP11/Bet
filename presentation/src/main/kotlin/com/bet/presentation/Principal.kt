@@ -1,0 +1,103 @@
+package com.bet.presentation
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bet.domain.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.time.LocalDate
+
+@Composable
+fun Principal(vm: BetViewModel) {
+    var pestana by remember { mutableStateOf("Inicio") }
+    var ruta by remember { mutableStateOf("") }
+    var menu by remember { mutableStateOf(false) }
+    var renombrar by remember { mutableStateOf(false) }
+    var borrar by remember { mutableStateOf(false) }
+    val r = vm.cuentas.firstOrNull { it.cuenta.id == vm.cuentaAbierta }
+    val atras = { ruta = when (ruta) { "historial" -> "detalle"; "detalle" -> "cuentas"; else -> "" } }
+    BackHandler(enabled = ruta.isNotEmpty(), onBack = atras)
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.statusBarsPadding().fillMaxWidth().height(64.dp).padding(start = if (ruta.isEmpty()) 20.dp else 4.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (ruta.isNotEmpty()) IconButton(atras) { Icon(IconoVolver, "Volver") }
+            Text(
+                when {
+                    pestana == "Inicio" -> "BET"
+                    ruta == "cuentas" -> "Cuentas"
+                    ruta == "detalle" -> r?.cuenta?.nombre.orEmpty()
+                    ruta == "historial" -> "Movimientos"
+                    ruta == "respaldo" -> "Respaldo"
+                    else -> "Ajustes"
+                },
+                Modifier.weight(1f), fontSize = 24.sp, maxLines = 1,
+            )
+            if (ruta == "detalle") Box {
+                IconButton({ menu = true }) { Icon(IconoMas, "Opciones") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Renombrar") }, { menu = false; renombrar = true })
+                    DropdownMenuItem({ Text("Eliminar cuenta") }, { menu = false; borrar = true })
+                }
+            }
+        }
+        if (ruta == "historial") Historial(vm, Modifier.weight(1f).padding(horizontal = 20.dp))
+        else key(pestana, ruta) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when {
+                    pestana == "Inicio" -> Inicio(vm)
+                    ruta == "cuentas" -> Cuentas(vm) { vm.abrirCuenta(it); ruta = "detalle" }
+                    ruta == "detalle" -> r?.let { Detalle(vm, it) { vm.verHistorial(it.cuenta.id, null); ruta = "historial" } }
+                    ruta == "respaldo" -> Respaldo(vm)
+                    else -> {
+                        Opcion(IconoCuentas, "Cuentas", "Saldos, depósitos y retiros") { ruta = "cuentas" }
+                        Opcion(IconoRespaldo, "Respaldo", "Guardar y restaurar tus datos") { ruta = "respaldo" }
+                    }
+                }
+            }
+        }
+        NavigationBar(containerColor = Color.White) {
+            listOf("Inicio" to IconoInicio, "Ajustes" to IconoAjustes).forEach { (nombre, icono) ->
+                NavigationBarItem(
+                    selected = pestana == nombre, onClick = { pestana = nombre; ruta = "" },
+                    icon = { Icon(icono, null) }, label = { Text(nombre) },
+                )
+            }
+        }
+    }
+    if (renombrar && r != null) Formulario("Renombrar", listOf("Nombre"), listOf(r.cuenta.nombre), false, { renombrar = false }) { v ->
+        vm.hacer({ renombrar = false }) { vm.casos.guardarCuenta(r.cuenta.copy(nombre = v[0])) }
+    }
+    if (borrar && r != null) Confirmar("¿Eliminar la cuenta ${r.cuenta.nombre}?", { borrar = false }) {
+        vm.hacer({ ruta = "cuentas" }) { vm.casos.borrarCuenta(r.cuenta) }
+    }
+}

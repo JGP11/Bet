@@ -1,0 +1,80 @@
+package com.bet.presentation
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bet.domain.*
+import java.time.LocalDate
+
+@Composable
+fun Tarjeta(oscura: Boolean = false, alTocar: (() -> Unit)? = null, contenido: @Composable ColumnScope.() -> Unit) = Card(
+    Modifier.fillMaxWidth().then(if (alTocar != null) Modifier.clickable(onClick = alTocar) else Modifier),
+    shape = RoundedCornerShape(20.dp),
+    colors = CardDefaults.cardColors(
+        containerColor = if (oscura) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        contentColor = if (oscura) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+    ),
+) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = contenido) }
+
+@Composable
+fun Opcion(icono: ImageVector, titulo: String, detalle: String, alTocar: () -> Unit) = Tarjeta(alTocar = alTocar) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Icon(icono, null)
+        Column(Modifier.weight(1f)) {
+            Text(titulo, fontSize = 17.sp)
+            Text(detalle, fontSize = 13.sp)
+        }
+        Icon(IconoAbrir, null)
+    }
+}
+
+@Composable
+fun Confirmar(texto: String, cerrar: () -> Unit, aceptar: () -> Unit) = AlertDialog(
+    onDismissRequest = cerrar, text = { Text(texto) },
+    confirmButton = { TextButton({ aceptar(); cerrar() }) { Text("Confirmar") } },
+    dismissButton = { TextButton(cerrar) { Text("Cancelar") } },
+)
+
+/** Ventana corta con uno o dos campos. */
+@Composable
+fun Formulario(
+    titulo: String, etiquetas: List<String>, iniciales: List<String>, numerico: Boolean,
+    cerrar: () -> Unit, guardar: (List<String>) -> Unit,
+) {
+    var valores by remember { mutableStateOf(iniciales) }
+    AlertDialog(
+        onDismissRequest = cerrar, title = { Text(titulo) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                etiquetas.forEachIndexed { i, etiqueta ->
+                    OutlinedTextField(
+                        valores[i], { nuevo -> valores = valores.mapIndexed { j, v -> if (i == j) nuevo else v } },
+                        label = { Text(etiqueta) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = if (numerico) KeyboardType.Decimal else KeyboardType.Text),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton({ guardar(valores) }) { Text("Guardar") } },
+        dismissButton = { TextButton(cerrar) { Text("Cancelar") } },
+    )
+}
+

@@ -55,6 +55,7 @@ data class Movimiento(
     val monto: Dinero,
     val id: Long = 0,
     val fecha: LocalDateTime? = null,
+    val nota: String = "",
 ) {
     enum class Tipo { DEPOSITO, RETIRO }
 }

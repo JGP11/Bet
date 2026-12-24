@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.bet.data.AccesoLocal
 import com.bet.data.Proveedor
+import com.bet.domain.Casos
 import com.bet.presentation.BetApp
 
 class MainActivity : ComponentActivity() {
@@ -19,6 +20,7 @@ class MainActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
         val repo = Proveedor.repositorio(applicationContext)
         val acceso = AccesoLocal(applicationContext)
-        setContent { BetApp(repo, acceso) }
+        val casos = Casos(repo, acceso)
+        setContent { BetApp(casos) }
     }
 }

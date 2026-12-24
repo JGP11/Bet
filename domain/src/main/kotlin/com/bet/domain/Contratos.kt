@@ -5,6 +5,7 @@ import java.math.BigDecimal
 interface Repositorio {
     suspend fun cuentas(): List<Cuenta>
     suspend fun movimientos(): List<Movimiento>
+    suspend fun movimientos(cuentaId: Long, tipo: Movimiento.Tipo?, limite: Int): List<Movimiento>
     suspend fun guardar(cuenta: Cuenta)
     suspend fun borrar(cuenta: Cuenta)
     suspend fun guardar(movimiento: Movimiento)
@@ -31,4 +32,12 @@ fun leerDinero(texto: String): Dinero? {
     return if (centimos > 0) Dinero(centimos) else null
 }
 
-fun Dinero.texto(): String = BigDecimal.valueOf(centimos, 2).toPlainString().replace('.', ',')
+/** Para mostrar: 1.040,00 */
+fun Dinero.texto(): String {
+    val partes = BigDecimal.valueOf(centimos, 2).abs().toPlainString().split('.')
+    val entero = partes[0].reversed().chunked(3).joinToString(".").reversed()
+    return (if (centimos < 0) "-" else "") + entero + "," + partes[1]
+}
+
+/** Para rellenar un campo: sin separador de miles. */
+fun Dinero.editable(): String = BigDecimal.valueOf(centimos, 2).toPlainString().replace('.', ',')

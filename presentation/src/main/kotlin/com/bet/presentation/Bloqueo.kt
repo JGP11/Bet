@@ -26,7 +26,7 @@ private fun CampoClave(valor: String, etiqueta: String, cambiar: (String) -> Uni
 
 @Composable
 fun Bloqueo(vm: BetViewModel) {
-    var nueva by remember { mutableStateOf(!vm.acceso.hayClave()) }
+    var nueva by remember { mutableStateOf(!vm.casos.hayClave()) }
     var clave by remember { mutableStateOf("") }
     var repetida by remember { mutableStateOf("") }
     var codigo by remember { mutableStateOf<String?>(null) }
@@ -56,16 +56,13 @@ fun Bloqueo(vm: BetViewModel) {
                 nueva -> {
                     CampoClave(clave, "Clave nueva (mínimo 4)") { clave = it }
                     CampoClave(repetida, "Repite la clave") { repetida = it }
-                    Button({
-                        if (clave.length < 4 || clave != repetida) vm.aviso = "Las claves no coinciden o son muy cortas"
-                        else vm.hacer { codigo = vm.acceso.crear(clave) }
-                    }, Modifier.fillMaxWidth()) { Text("Crear clave") }
+                    Button({ vm.hacer { codigo = vm.casos.crearClave(clave, repetida) } }, Modifier.fillMaxWidth()) { Text("Crear clave") }
                 }
                 recuperando -> {
                     OutlinedTextField(escrito, { escrito = it }, Modifier.fillMaxWidth(), label = { Text("Código de recuperación") })
                     Button({
                         vm.hacer {
-                            require(vm.acceso.codigoValido(escrito)) { "Código incorrecto" }
+                            vm.casos.validarCodigo(escrito)
                             clave = ""; repetida = ""; nueva = true
                         }
                     }, Modifier.fillMaxWidth()) { Text("Continuar") }
@@ -74,7 +71,7 @@ fun Bloqueo(vm: BetViewModel) {
                     CampoClave(clave, "Clave") { clave = it }
                     Button({
                         vm.hacer {
-                            require(vm.acceso.verificar(clave)) { "Clave incorrecta" }
+                            vm.casos.entrar(clave)
                             vm.abierto = true
                         }
                     }, Modifier.fillMaxWidth()) { Text("Entrar") }

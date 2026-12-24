@@ -18,42 +18,42 @@ import org.json.JSONObject
 class RepositorioRoom(private val dao: BetDao) : Repositorio {
     private fun Cuenta.e() = CuentaE(id, nombre, moneda)
     private fun Movimiento.e() =
-        MovimientoE(id, cuentaId, tipo.name, monto.centimos, (fecha ?: LocalDateTime.now()).toString())
+        MovimientoE(id, cuentaId, tipo.name, monto.centimos, (fecha ?: LocalDateTime.now()).toString(), nota)
 
     override suspend fun cuentas() = dao.cuentas().map { Cuenta(it.id, it.nombre, it.moneda) }
-    override suspend fun movimientos() = dao.movimientos().map {
-        Movimiento(it.cuentaId, Movimiento.Tipo.valueOf(it.tipo), Dinero(it.centimos), it.id, LocalDateTime.parse(it.fecha))
-    }
+    private fun MovimientoE.dominio() =
+        Movimiento(cuentaId, Movimiento.Tipo.valueOf(tipo), Dinero(centimos), id, LocalDateTime.parse(fecha), nota)
+
+    override suspend fun movimientos() = dao.movimientos().map { it.dominio() }
+    override suspend fun movimientos(cuentaId: Long, tipo: Movimiento.Tipo?, limite: Int) =
+        dao.pagina(cuentaId, tipo?.name, limite).map { it.dominio() }
     override suspend fun guardar(cuenta: Cuenta) = if (cuenta.id == 0L) dao.insertar(cuenta.e()) else dao.actualizar(cuenta.e())
-    override suspend fun borrar(cuenta: Cuenta) {
-        require(dao.movimientos().none { it.cuentaId == cuenta.id }) { "La cuenta tiene movimientos" }
-        dao.borrar(cuenta.e())
-    }
+    override suspend fun borrar(cuenta: Cuenta) = dao.borrar(cuenta.e())
     override suspend fun guardar(movimiento: Movimiento) =
         if (movimiento.id == 0L) dao.insertar(movimiento.e()) else dao.actualizar(movimiento.e())
     override suspend fun borrar(movimiento: Movimiento) = dao.borrar(movimiento.e())
 
     override suspend fun exportar(): String = JSONObject()
-        .put("version", 1)
+        .put("version", 2)
         .put("cuentas", JSONArray(dao.cuentas().map {
             JSONObject().put("id", it.id).put("nombre", it.nombre).put("moneda", it.moneda)
         }))
         .put("movimientos", JSONArray(dao.movimientos().map {
             JSONObject().put("id", it.id).put("cuentaId", it.cuentaId).put("tipo", it.tipo)
-                .put("centimos", it.centimos).put("fecha", it.fecha)
+                .put("centimos", it.centimos).put("fecha", it.fecha).put("nota", it.nota)
         }))
         .toString()
 
     /** Se lee todo antes de tocar la base: un archivo malo no borra nada. */
     override suspend fun importar(texto: String) {
         val o = JSONObject(texto)
-        require(o.getInt("version") == 1) { "Respaldo de otra versión" }
+        require(o.getInt("version") in 1..2) { "Respaldo de otra versión" }
         fun lista(n: String) = o.getJSONArray(n).let { a -> List(a.length()) { a.getJSONObject(it) } }
         val cuentas = lista("cuentas").map { CuentaE(it.getLong("id"), it.getString("nombre"), it.getString("moneda")) }
         val movimientos = lista("movimientos").map {
             Movimiento.Tipo.valueOf(it.getString("tipo"))
             LocalDateTime.parse(it.getString("fecha"))
-            MovimientoE(it.getLong("id"), it.getLong("cuentaId"), it.getString("tipo"), it.getLong("centimos"), it.getString("fecha"))
+            MovimientoE(it.getLong("id"), it.getLong("cuentaId"), it.getString("tipo"), it.getLong("centimos"), it.getString("fecha"), it.optString("nota"))
         }
         dao.reemplazar(cuentas, movimientos)
     }
@@ -95,7 +95,7 @@ object Proveedor {
     fun repositorio(context: Context): Repositorio = RepositorioRoom(
         synchronized(this) {
             db ?: Room.databaseBuilder<BetDb>(context.applicationContext, "bet.db")
-                .setDriver(AndroidSQLiteDriver()).build().also { db = it }
+                .setDriver(AndroidSQLiteDriver()).addMigrations(DE_1_A_2).build().also { db = it }
         }.dao()
     )
 }

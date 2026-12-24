@@ -2,10 +2,10 @@
 
 | Fase | Entrega | Aceptación | Estado |
 |---|---|---|---|
-| 0 | Proyecto, capas, firma, compilación | La app vacía instala | Por empezar (falta el repositorio) |
-| 1 | Reglas de dominio | Pruebas pasan | Pendiente |
-| 2 | Clave, cuentas, movimientos | El saldo cuadra | Pendiente |
-| 3 | Registro, listas, filas, Catálogo | Se cargan apuestas reales | Pendiente |
-| 4 | Liquidación, venta, edición, respaldo | Restaura sin perder datos | Pendiente |
+| 0 | Capas, firma, compilación | La app instala | Hecha (24/12/2026) |
+| 1 | Reglas de dominio | Pruebas pasan en Actions | Entregada, por confirmar |
+| 2 | Base de datos, clave, cuentas, movimientos | El saldo cuadra | Pendiente |
+| 3 | Catálogo, registro, filas, Inicio | Se cargan apuestas reales | Pendiente |
+| 4 | Liquidación, venta, Corregir, papelera, respaldo | Restaura sin perder datos | Pendiente |
 | 5 | Consultas y gráficos | Coinciden con cálculo manual | Pendiente |
 | 6 | Simulación y fiabilidad | Resultados correctos | Pendiente |

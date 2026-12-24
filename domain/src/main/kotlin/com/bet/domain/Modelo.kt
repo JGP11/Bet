@@ -1,6 +1,7 @@
 package com.bet.domain
 
 import java.math.BigDecimal
+import java.time.LocalDateTime
 
 enum class Resultado { PENDIENTE, GANADA, PERDIDA, NULA, MEDIA_GANADA, MEDIA_PERDIDA }
 
@@ -43,9 +44,18 @@ data class Boleto(
     val pagoReal: Dinero? = null,
     val eliminado: Boolean = false,
     val editado: Boolean = false,
+    val casaId: Long? = null,
+    val creado: LocalDateTime? = null,
+    val nota: String = "",
 )
 
-data class Movimiento(val cuentaId: Long, val tipo: Tipo, val monto: Dinero) {
+data class Movimiento(
+    val cuentaId: Long,
+    val tipo: Tipo,
+    val monto: Dinero,
+    val id: Long = 0,
+    val fecha: LocalDateTime? = null,
+) {
     enum class Tipo { DEPOSITO, RETIRO }
 }
 

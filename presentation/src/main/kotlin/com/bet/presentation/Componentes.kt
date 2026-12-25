@@ -78,3 +78,13 @@ fun Formulario(
     )
 }
 
+
+/** El mismo control para todas las listas. */
+@Composable
+fun Paginador(numero: Int, total: Int, ir: (Int) -> Unit) {
+    if (total > 1) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        TextButton({ ir(numero - 1) }, enabled = numero > 1) { Text("Anterior") }
+        Text("Página $numero de $total", fontSize = 13.sp)
+        TextButton({ ir(numero + 1) }, enabled = numero < total) { Text("Siguiente") }
+    }
+}

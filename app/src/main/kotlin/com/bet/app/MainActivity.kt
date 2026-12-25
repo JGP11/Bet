@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
         val repo = Proveedor.repositorio(applicationContext)
         val acceso = AccesoLocal(applicationContext)
-        val casos = Casos(repo, acceso)
+        val casos = Casos(repo, acceso, acceso)
         setContent { BetApp(casos) }
     }
 }

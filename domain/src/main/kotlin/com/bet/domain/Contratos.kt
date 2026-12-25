@@ -5,7 +5,11 @@ import java.math.BigDecimal
 interface Repositorio {
     suspend fun cuentas(): List<Cuenta>
     suspend fun movimientos(): List<Movimiento>
-    suspend fun movimientos(cuentaId: Long, tipo: Movimiento.Tipo?, limite: Int): List<Movimiento>
+    suspend fun movimientos(cuentaId: Long, tipo: Movimiento.Tipo?, limite: Int, desde: Int): List<Movimiento>
+    suspend fun contar(cuentaId: Long, tipo: Movimiento.Tipo?): Int
+    suspend fun movimiento(id: Long): Movimiento?
+    /** Una suma por cuenta y tipo, sin leer cada movimiento. */
+    suspend fun totales(): List<Movimiento>
     suspend fun guardar(cuenta: Cuenta)
     suspend fun borrar(cuenta: Cuenta)
     suspend fun guardar(movimiento: Movimiento)
@@ -15,13 +19,21 @@ interface Repositorio {
 }
 
 interface Acceso {
-    fun hayClave(): Boolean
+    fun usuario(): String?
     /** Devuelve el código de recuperación. */
-    suspend fun crear(clave: String): String
-    suspend fun verificar(clave: String): Boolean
+    suspend fun crear(usuario: String, pin: String): String
+    suspend fun verificar(pin: String): Boolean
     suspend fun codigoValido(codigo: String): Boolean
+    fun fallos(): Int
+    fun bloqueadoHasta(): Long
+    fun guardarIntentos(fallos: Int, hasta: Long)
     fun diasSinRespaldo(): Long?
     fun respaldado()
+}
+
+interface Preferencias {
+    fun cuentaInicio(): Long
+    fun elegirCuentaInicio(id: Long)
 }
 
 /** Acepta "10", "10,5" o "10.50"; null si no es un importe positivo. */

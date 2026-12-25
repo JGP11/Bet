@@ -116,16 +116,15 @@ fun EditorMovimiento(vm: BetViewModel, base: Movimiento, cerrar: () -> Unit) {
 }
 
 @Composable
-fun Historial(vm: BetViewModel, modifier: Modifier) = LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    item {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Todos" to null, "Depósitos" to Movimiento.Tipo.DEPOSITO, "Retiros" to Movimiento.Tipo.RETIRO)
-                .forEach { (nombre, tipo) -> FilterChip(vm.filtro == tipo, { vm.verHistorial(vm.cuentaAbierta, tipo) }, { Text(nombre) }) }
-        }
+fun Historial(vm: BetViewModel) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("Todos" to null, "Depósitos" to Movimiento.Tipo.DEPOSITO, "Retiros" to Movimiento.Tipo.RETIRO)
+            .forEach { (nombre, tipo) -> FilterChip(vm.filtro == tipo, { vm.verHistorial(vm.cuentaAbierta, tipo) }, { Text(nombre) }) }
     }
-    vm.historial.groupBy { it.fecha?.format(formatoMes).orEmpty() }.forEach { (mes, lista) ->
-        item(key = mes) { Text(mes.replaceFirstChar { it.uppercase() }, Modifier.padding(top = 8.dp)) }
-        items(lista, key = { it.id }) { Linea(vm, it) }
+    vm.historial.items.groupBy { it.fecha?.format(formatoMes).orEmpty() }.forEach { (mes, lista) ->
+        Text(mes.replaceFirstChar { it.uppercase() }, fontSize = 13.sp)
+        lista.forEach { m -> key(m.id) { Linea(vm, m) } }
     }
-    item(key = "fin-${vm.historial.size}") { LaunchedEffect(Unit) { vm.cargarMas() } }
+    if (vm.historial.items.isEmpty()) Text("No hay movimientos.")
+    Paginador(vm.historial.numero, vm.historial.total) { vm.irAPagina(it) }
 }

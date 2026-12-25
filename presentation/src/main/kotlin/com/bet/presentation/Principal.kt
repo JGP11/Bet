@@ -39,7 +39,7 @@ fun Principal(vm: BetViewModel) {
     var renombrar by remember { mutableStateOf(false) }
     var borrar by remember { mutableStateOf(false) }
     val r = vm.cuentas.firstOrNull { it.cuenta.id == vm.cuentaAbierta }
-    val atras = { ruta = when (ruta) { "historial" -> "detalle"; "detalle" -> "cuentas"; else -> "" } }
+    val atras = { ruta = when (ruta) { "historial" -> "detalle"; "detalle", "todas" -> "cuentas"; else -> "" } }
     BackHandler(enabled = ruta.isNotEmpty(), onBack = atras)
 
     Column(Modifier.fillMaxSize()) {
@@ -52,6 +52,8 @@ fun Principal(vm: BetViewModel) {
                 when {
                     pestana == "Inicio" -> "BET"
                     ruta == "cuentas" -> "Cuentas"
+                    ruta == "todas" -> "Todas las cuentas"
+                    ruta == "inicio" -> "Cuenta en Inicio"
                     ruta == "detalle" -> r?.cuenta?.nombre.orEmpty()
                     ruta == "historial" -> "Movimientos"
                     ruta == "respaldo" -> "Respaldo"
@@ -67,19 +69,22 @@ fun Principal(vm: BetViewModel) {
                 }
             }
         }
-        if (ruta == "historial") Historial(vm, Modifier.weight(1f).padding(horizontal = 20.dp))
-        else key(pestana, ruta) {
+        key(pestana, ruta) {
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when {
                     pestana == "Inicio" -> Inicio(vm)
-                    ruta == "cuentas" -> Cuentas(vm) { vm.abrirCuenta(it); ruta = "detalle" }
+                    ruta == "cuentas" -> Cuentas(vm, { vm.abrirCuenta(it); ruta = "detalle" }) { ruta = "todas" }
+                    ruta == "todas" -> TodasCuentas(vm) { vm.abrirCuenta(it); ruta = "detalle" }
+                    ruta == "inicio" -> CuentaInicio(vm)
+                    ruta == "historial" -> Historial(vm)
                     ruta == "detalle" -> r?.let { Detalle(vm, it) { vm.verHistorial(it.cuenta.id, null); ruta = "historial" } }
                     ruta == "respaldo" -> Respaldo(vm)
                     else -> {
                         Opcion(IconoCuentas, "Cuentas", "Saldos, depósitos y retiros") { ruta = "cuentas" }
+                        Opcion(IconoInicio, "Cuenta en Inicio", "El saldo que ves al entrar") { ruta = "inicio" }
                         Opcion(IconoRespaldo, "Respaldo", "Guardar y restaurar tus datos") { ruta = "respaldo" }
                     }
                 }

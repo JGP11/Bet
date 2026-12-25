@@ -9,8 +9,12 @@ private class Memoria : Repositorio {
     private var id = 0L
     override suspend fun cuentas() = c.toList()
     override suspend fun movimientos() = m.toList()
-    override suspend fun movimientos(cuentaId: Long, tipo: Movimiento.Tipo?, limite: Int) =
-        m.filter { it.cuentaId == cuentaId && (tipo == null || it.tipo == tipo) }.take(limite)
+    override suspend fun movimientos(cuentaId: Long, tipo: Movimiento.Tipo?, limite: Int, desde: Int) =
+        m.filter { it.cuentaId == cuentaId && (tipo == null || it.tipo == tipo) }.drop(desde).take(limite)
+    override suspend fun contar(cuentaId: Long, tipo: Movimiento.Tipo?) = movimientos(cuentaId, tipo, m.size, 0).size
+    override suspend fun movimiento(id: Long) = m.firstOrNull { it.id == id }
+    override suspend fun totales() = m.groupBy { it.cuentaId to it.tipo }
+        .map { (k, v) -> Movimiento(k.first, k.second, Dinero(v.sumOf { it.monto.centimos })) }
     override suspend fun guardar(cuenta: Cuenta) { c.removeAll { it.id == cuenta.id }; c.add(cuenta) }
     override suspend fun borrar(cuenta: Cuenta) { c.removeAll { it.id == cuenta.id } }
     override suspend fun guardar(movimiento: Movimiento) {
@@ -51,6 +55,50 @@ class CasosTest {
 
     @Test fun cuentaNecesitaDatos() = runBlocking {
         assertFailsWith<IllegalArgumentException> { GuardarCuenta(Memoria())(Cuenta(0, " ", "usd")) }
+        Unit
+    }
+
+    @Test fun paginas() = runBlocking {
+        val repo = Memoria()
+        repeat(13) { GuardarMovimiento(repo)(dep(100)) }
+        val ultima = VerHistorial(repo)(1, null, 9)
+        assertEquals(3, ultima.numero)
+        assertEquals(1, ultima.items.size)
+    }
+
+    @Test fun cuentaDeInicioPrimero() = runBlocking {
+        val repo = Memoria().apply { c.add(Cuenta(2, "Otra", "BS")) }
+        var elegida = 0L
+        val prefs = object : Preferencias {
+            override fun cuentaInicio() = elegida
+            override fun elegirCuentaInicio(id: Long) { elegida = id }
+        }
+        assertEquals(1L, VerCuentas(repo, prefs)().first().cuenta.id)
+        prefs.elegirCuentaInicio(2)
+        assertEquals(2L, VerCuentas(repo, prefs)().first().cuenta.id)
+    }
+
+    @Test fun cincoFallosBloquean() = runBlocking {
+        var fallos = 0
+        var hasta = 0L
+        val acceso = object : Acceso {
+            override fun usuario() = "jose"
+            override suspend fun crear(usuario: String, pin: String) = "X"
+            override suspend fun verificar(pin: String) = pin == "1234"
+            override suspend fun codigoValido(codigo: String) = false
+            override fun fallos() = fallos
+            override fun bloqueadoHasta() = hasta
+            override fun guardarIntentos(f: Int, h: Long) { fallos = f; hasta = h }
+            override fun diasSinRespaldo(): Long? = null
+            override fun respaldado() {}
+        }
+        var reloj = 1000L
+        val entrar = Entrar(acceso) { reloj }
+        repeat(5) { assertFailsWith<IllegalArgumentException> { entrar("0000") } }
+        assertFailsWith<IllegalArgumentException> { entrar("1234") }
+        reloj += 30_000
+        entrar("1234")
+        assertFailsWith<IllegalArgumentException> { CrearAcceso(acceso)("jose", "12", "12") }
         Unit
     }
 

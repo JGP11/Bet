@@ -33,13 +33,26 @@ import java.time.LocalDate
 
 @Composable
 fun Inicio(vm: BetViewModel) {
-    if (vm.cuentas.isEmpty()) Text("Crea tu primera cuenta en Ajustes, en Cuentas.")
-    else if ((vm.dias ?: 7L) >= 7L) Text("Tienes un respaldo pendiente.")
-    vm.cuentas.forEach { r ->
-        Tarjeta(oscura = true) {
-            Text("${r.cuenta.nombre} · ${r.cuenta.moneda}")
-            Text(r.saldo.texto(), fontSize = 36.sp)
-            if (r.saldo.centimos < 0) Text("Saldo negativo: revisa si falta un depósito")
+    Spacer(Modifier.height(12.dp))
+    val r = vm.cuentas.firstOrNull()
+    if (r == null) Text("Crea tu primera cuenta en Ajustes, en Cuentas.")
+    else Tarjeta(oscura = true) {
+        Text("${r.cuenta.nombre} · ${r.cuenta.moneda}")
+        Text(r.saldo.texto(), fontSize = 36.sp)
+        if (r.saldo.centimos < 0) Text("Saldo negativo: revisa si falta un depósito")
+    }
+}
+
+/** Ajustes: elegir la cuenta que se ve en Inicio. */
+@Composable
+fun CuentaInicio(vm: BetViewModel) {
+    var pagina by remember { mutableStateOf(1) }
+    val p = paginar(vm.cuentas, pagina, 5)
+    p.items.forEach { r ->
+        val elegida = r.cuenta.id == vm.cuentas.firstOrNull()?.cuenta?.id
+        Opcion(IconoCuentas, r.cuenta.nombre, if (elegida) "Se muestra en Inicio" else r.cuenta.moneda) {
+            vm.hacer { vm.casos.elegirCuentaInicio(r.cuenta.id) }
         }
     }
+    Paginador(p.numero, p.total) { pagina = it }
 }

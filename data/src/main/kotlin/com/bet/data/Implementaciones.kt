@@ -25,8 +25,13 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio {
         Movimiento(cuentaId, Movimiento.Tipo.valueOf(tipo), Dinero(centimos), id, LocalDateTime.parse(fecha), nota)
 
     override suspend fun movimientos() = dao.movimientos().map { it.dominio() }
-    override suspend fun movimientos(cuentaId: Long, tipo: Movimiento.Tipo?, limite: Int) =
-        dao.pagina(cuentaId, tipo?.name, limite).map { it.dominio() }
+    override suspend fun movimientos(cuentaId: Long, tipo: Movimiento.Tipo?, limite: Int, desde: Int) =
+        dao.pagina(cuentaId, tipo?.name, limite, desde).map { it.dominio() }
+    override suspend fun contar(cuentaId: Long, tipo: Movimiento.Tipo?) = dao.contar(cuentaId, tipo?.name)
+    override suspend fun movimiento(id: Long) = dao.porId(id)?.dominio()
+    override suspend fun totales() = dao.sumas().map {
+        Movimiento(it.cuentaId, Movimiento.Tipo.valueOf(it.tipo), Dinero(it.total))
+    }
     override suspend fun guardar(cuenta: Cuenta) = if (cuenta.id == 0L) dao.insertar(cuenta.e()) else dao.actualizar(cuenta.e())
     override suspend fun borrar(cuenta: Cuenta) = dao.borrar(cuenta.e())
     override suspend fun guardar(movimiento: Movimiento) =
@@ -59,7 +64,7 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio {
     }
 }
 
-class AccesoLocal(context: Context) : Acceso {
+class AccesoLocal(context: Context) : Acceso, Preferencias {
     private val p = context.getSharedPreferences("acceso", Context.MODE_PRIVATE)
 
     private fun hash(valor: String, sal: ByteArray): String {
@@ -72,19 +77,25 @@ class AccesoLocal(context: Context) : Acceso {
         return MessageDigest.isEqual(hash(valor, sal).toByteArray(), p.getString(nombre, "")!!.toByteArray())
     }
 
-    override fun hayClave() = p.contains("clave")
-    override suspend fun crear(clave: String): String = withContext(Dispatchers.Default) {
+    override fun usuario(): String? = p.getString("usuario", null)
+    override suspend fun crear(usuario: String, pin: String): String = withContext(Dispatchers.Default) {
         val azar = SecureRandom()
         val sal = ByteArray(16).also { azar.nextBytes(it) }
         val letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         val codigo = (1..12).map { letras[azar.nextInt(letras.length)] }.joinToString("")
-        p.edit().putString("sal", Base64.encodeToString(sal, Base64.NO_WRAP))
-            .putString("clave", hash(clave, sal)).putString("codigo", hash(codigo, sal)).commit()
+        p.edit().putString("usuario", usuario).putString("sal", Base64.encodeToString(sal, Base64.NO_WRAP))
+            .putString("clave", hash(pin, sal)).putString("codigo", hash(codigo, sal))
+            .putInt("fallos", 0).putLong("hasta", 0L).commit()
         codigo
     }
     override suspend fun verificar(clave: String) = withContext(Dispatchers.Default) { coincide("clave", clave) }
     override suspend fun codigoValido(codigo: String) =
         withContext(Dispatchers.Default) { coincide("codigo", codigo.trim().uppercase()) }
+    override fun fallos() = p.getInt("fallos", 0)
+    override fun bloqueadoHasta() = p.getLong("hasta", 0L)
+    override fun guardarIntentos(fallos: Int, hasta: Long) { p.edit().putInt("fallos", fallos).putLong("hasta", hasta).commit() }
+    override fun cuentaInicio() = p.getLong("inicio", 0L)
+    override fun elegirCuentaInicio(id: Long) { p.edit().putLong("inicio", id).apply() }
     override fun diasSinRespaldo(): Long? = p.getLong("respaldo", 0L).takeIf { it > 0 }
         ?.let { (System.currentTimeMillis() - it) / 86_400_000 }
     override fun respaldado() { p.edit().putLong("respaldo", System.currentTimeMillis()).apply() }

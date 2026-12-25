@@ -6,31 +6,28 @@ import androidx.lifecycle.viewModelScope
 import com.bet.domain.*
 import kotlinx.coroutines.launch
 
-private const val PAGINA = 30
-
 class BetViewModel(val casos: Casos) : ViewModel() {
     var abierto by mutableStateOf(false)
     var aviso by mutableStateOf<String?>(null)
     var cuentas by mutableStateOf(listOf<ResumenCuenta>()); private set
-    var historial by mutableStateOf(listOf<Movimiento>()); private set
+    var historial by mutableStateOf(Pagina<Movimiento>(emptyList(), 1, 1)); private set
     var filtro by mutableStateOf<Movimiento.Tipo?>(null); private set
     var dias by mutableStateOf(casos.diasSinRespaldo()); private set
     var cuentaAbierta by mutableStateOf(0L); private set
     private var cuentaHistorial = 0L
-    private var limite = PAGINA
+    private var pagina = 1
 
     init { hacer {} }
 
     fun abrirCuenta(id: Long) { cuentaAbierta = id }
 
     fun verHistorial(cuentaId: Long, tipo: Movimiento.Tipo?) {
-        cuentaHistorial = cuentaId; filtro = tipo; limite = PAGINA; historial = emptyList()
+        cuentaHistorial = cuentaId; filtro = tipo; pagina = 1
+        historial = Pagina(emptyList(), 1, 1)
         hacer {}
     }
 
-    fun cargarMas() {
-        if (historial.size >= limite) { limite += PAGINA; hacer {} }
-    }
+    fun irAPagina(numero: Int) { pagina = numero; hacer {} }
 
     /** Ejecuta, recarga y muestra el error si lo hay. */
     fun hacer(alTerminar: () -> Unit = {}, accion: suspend () -> Unit) {
@@ -38,7 +35,7 @@ class BetViewModel(val casos: Casos) : ViewModel() {
             try {
                 accion()
                 cuentas = casos.verCuentas()
-                if (cuentaHistorial != 0L) historial = casos.verHistorial(cuentaHistorial, filtro, limite)
+                if (cuentaHistorial != 0L) historial = casos.verHistorial(cuentaHistorial, filtro, pagina)
                 dias = casos.diasSinRespaldo()
                 alTerminar()
             } catch (e: Exception) {

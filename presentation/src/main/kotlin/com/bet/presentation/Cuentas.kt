@@ -1,6 +1,7 @@
 package com.bet.presentation
 
 import android.net.Uri
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
@@ -32,13 +33,24 @@ import java.util.Locale
 import java.time.LocalDate
 
 @Composable
-fun Cuentas(vm: BetViewModel, abrir: (Long) -> Unit) {
+fun Cuentas(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
     var nueva by remember { mutableStateOf(false) }
-    vm.cuentas.forEach { r ->
-        Opcion(IconoCuentas, r.cuenta.nombre, "${r.saldo.texto()} ${r.cuenta.moneda}") { abrir(r.cuenta.id) }
-    }
+    vm.cuentas.take(3).forEach { r -> FilaCuenta(r, abrir) }
+    if (vm.cuentas.size > 3) TextButton(verTodas, Modifier.fillMaxWidth()) { Text("Ver todas (${vm.cuentas.size})") }
     Button({ nueva = true }, Modifier.fillMaxWidth()) { Text("Nueva cuenta") }
     if (nueva) Formulario("Nueva cuenta", listOf("Nombre", "Moneda (USD, VES…)"), listOf("", ""), false, { nueva = false }) { v ->
         vm.hacer({ nueva = false }) { vm.casos.guardarCuenta(Cuenta(0, v[0], v[1])) }
     }
 }
+
+@Composable
+fun TodasCuentas(vm: BetViewModel, abrir: (Long) -> Unit) {
+    var pagina by rememberSaveable { mutableStateOf(1) }
+    val p = paginar(vm.cuentas, pagina, 5)
+    p.items.forEach { r -> FilaCuenta(r, abrir) }
+    Paginador(p.numero, p.total) { pagina = it }
+}
+
+@Composable
+private fun FilaCuenta(r: ResumenCuenta, abrir: (Long) -> Unit) =
+    Opcion(IconoCuentas, r.cuenta.nombre, "${r.saldo.texto()} ${r.cuenta.moneda}") { abrir(r.cuenta.id) }

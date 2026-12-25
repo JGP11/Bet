@@ -1,19 +1,31 @@
 package com.bet.domain
 
+import java.text.Normalizer
 import java.time.LocalDateTime
 
 enum class TipoEvento { ENFRENTAMIENTO, VARIOS_PARTICIPANTES }
+enum class Lista { DEPORTE, COMPETICION, PARTICIPANTE, JUGADOR, MERCADO, CASA }
 
 data class Cuenta(val id: Long, val nombre: String, val moneda: String)
-data class Deporte(val id: Long, val nombre: String, val tipo: TipoEvento, val oculto: Boolean = false)
-data class Competicion(val id: Long, val deporteId: Long, val nombre: String, val oculto: Boolean = false)
-data class Participante(
-    val id: Long, val deporteId: Long, val nombre: String,
-    val competiciones: Set<Long> = emptySet(), val oculto: Boolean = false,
+
+/** Un nombre del Catálogo. deporteId es 0 en deportes y casas. */
+data class Ficha(
+    val id: Long,
+    val lista: Lista,
+    val nombre: String,
+    val deporteId: Long = 0,
+    val tipoEvento: TipoEvento? = null,
+    val usaLinea: Boolean = false,
+    val esDeJugador: Boolean = false,
+    val oculto: Boolean = false,
+    val competiciones: Set<Long> = emptySet(),
 )
-data class Jugador(val id: Long, val deporteId: Long, val nombre: String, val oculto: Boolean = false)
-data class NombreMercado(val mercado: Mercado, val deporteId: Long, val nombre: String, val oculto: Boolean = false)
-data class Casa(val id: Long, val nombre: String, val oculto: Boolean = false)
+
+interface CatalogoRepositorio {
+    suspend fun fichas(): List<Ficha>
+    /** Todo o nada. */
+    suspend fun aplicar(guardar: List<Ficha>, borrar: List<Long> = emptyList())
+}
 
 /** En un enfrentamiento hay local y visitante; en los demás, nombre del evento. */
 data class Evento(
@@ -28,3 +40,7 @@ data class Evento(
 /** Fecha que manda en las consultas: la del último evento. */
 fun Boleto.fechaPeriodo(eventos: Map<Long, Evento>): LocalDateTime =
     selecciones.maxOf { eventos.getValue(it.eventoId).fecha }
+
+/** Para comparar nombres sin mayúsculas, acentos ni espacios de más. */
+fun normalizar(texto: String): String = Normalizer.normalize(texto, Normalizer.Form.NFD)
+    .replace(Regex("\\p{Mn}+"), "").lowercase().trim().replace(Regex("\\s+"), " ")

@@ -29,7 +29,8 @@ class ValidarCodigo(private val acceso: Acceso) {
     suspend operator fun invoke(codigo: String) = require(acceso.codigoValido(codigo)) { "Código incorrecto" }
 }
 
-class Casos(private val repo: Repositorio, private val acceso: Acceso, private val prefs: Preferencias) {
+class Casos(private val repo: Repositorio, private val acceso: Acceso, private val prefs: Preferencias, fichas: CatalogoRepositorio) {
+    val catalogo = CasosCatalogo(fichas)
     val verCuentas = VerCuentas(repo, prefs)
     val verHistorial = VerHistorial(repo)
     val guardarCuenta = GuardarCuenta(repo)

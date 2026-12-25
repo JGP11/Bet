@@ -15,7 +15,21 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-class RepositorioRoom(private val dao: BetDao) : Repositorio {
+class RepositorioRoom(private val dao: BetDao) : Repositorio, CatalogoRepositorio {
+    private fun Ficha.e() = FichaE(id, lista.name, nombre, deporteId, tipoEvento?.name.orEmpty(), usaLinea, esDeJugador, oculto)
+
+    override suspend fun fichas(): List<Ficha> {
+        val vinculos = dao.vinculos().groupBy({ it.fichaId }, { it.competicionId })
+        return dao.fichas().map {
+            Ficha(it.id, Lista.valueOf(it.lista), it.nombre, it.deporteId,
+                TipoEvento.entries.firstOrNull { t -> t.name == it.tipoEvento },
+                it.usaLinea, it.esDeJugador, it.oculto, vinculos[it.id].orEmpty().toSet())
+        }
+    }
+
+    override suspend fun aplicar(guardar: List<Ficha>, borrar: List<Long>) =
+        dao.aplicar(guardar.map { it.e() to it.competiciones }, borrar)
+
     private fun Cuenta.e() = CuentaE(id, nombre, moneda)
     private fun Movimiento.e() =
         MovimientoE(id, cuentaId, tipo.name, monto.centimos, (fecha ?: LocalDateTime.now()).toString(), nota)
@@ -39,7 +53,15 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio {
     override suspend fun borrar(movimiento: Movimiento) = dao.borrar(movimiento.e())
 
     override suspend fun exportar(): String = JSONObject()
-        .put("version", 2)
+        .put("version", 3)
+        .put("fichas", JSONArray(dao.fichas().map {
+            JSONObject().put("id", it.id).put("lista", it.lista).put("nombre", it.nombre).put("deporteId", it.deporteId)
+                .put("tipoEvento", it.tipoEvento).put("usaLinea", it.usaLinea).put("esDeJugador", it.esDeJugador)
+                .put("oculto", it.oculto)
+        }))
+        .put("vinculos", JSONArray(dao.vinculos().map {
+            JSONObject().put("fichaId", it.fichaId).put("competicionId", it.competicionId)
+        }))
         .put("cuentas", JSONArray(dao.cuentas().map {
             JSONObject().put("id", it.id).put("nombre", it.nombre).put("moneda", it.moneda)
         }))
@@ -52,7 +74,7 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio {
     /** Se lee todo antes de tocar la base: un archivo malo no borra nada. */
     override suspend fun importar(texto: String) {
         val o = JSONObject(texto)
-        require(o.getInt("version") in 1..2) { "Respaldo de otra versión" }
+        require(o.getInt("version") in 1..3) { "Respaldo de otra versión" }
         fun lista(n: String) = o.getJSONArray(n).let { a -> List(a.length()) { a.getJSONObject(it) } }
         val cuentas = lista("cuentas").map { CuentaE(it.getLong("id"), it.getString("nombre"), it.getString("moneda")) }
         val movimientos = lista("movimientos").map {
@@ -60,7 +82,15 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio {
             LocalDateTime.parse(it.getString("fecha"))
             MovimientoE(it.getLong("id"), it.getLong("cuentaId"), it.getString("tipo"), it.getLong("centimos"), it.getString("fecha"), it.optString("nota"))
         }
-        dao.reemplazar(cuentas, movimientos)
+        val fichas = (if (o.has("fichas")) lista("fichas") else emptyList()).map {
+            Lista.valueOf(it.getString("lista"))
+            FichaE(it.getLong("id"), it.getString("lista"), it.getString("nombre"), it.getLong("deporteId"),
+                it.getString("tipoEvento"), it.getBoolean("usaLinea"), it.getBoolean("esDeJugador"), it.getBoolean("oculto"))
+        }
+        val vinculos = (if (o.has("vinculos")) lista("vinculos") else emptyList()).map {
+            FichaCompeticionE(it.getLong("fichaId"), it.getLong("competicionId"))
+        }
+        dao.reemplazar(cuentas, movimientos, fichas, vinculos)
     }
 }
 
@@ -103,7 +133,7 @@ class AccesoLocal(context: Context) : Acceso, Preferencias {
 
 object Proveedor {
     @Volatile private var db: BetDb? = null
-    fun repositorio(context: Context): Repositorio = RepositorioRoom(
+    fun repositorio(context: Context): RepositorioRoom = RepositorioRoom(
         synchronized(this) {
             db ?: Room.databaseBuilder<BetDb>(context.applicationContext, "bet.db")
                 .setDriver(AndroidSQLiteDriver()).build().also { db = it }

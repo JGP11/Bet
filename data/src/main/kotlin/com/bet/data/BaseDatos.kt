@@ -14,8 +14,37 @@ data class MovimientoE(
 
 data class SumaE(val cuentaId: Long, val tipo: String, val total: Long)
 
+@Entity(tableName = "ficha")
+data class FichaE(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val lista: String, val nombre: String, val deporteId: Long, val tipoEvento: String,
+    val usaLinea: Boolean, val esDeJugador: Boolean, val oculto: Boolean,
+)
+
+@Entity(tableName = "ficha_competicion", primaryKeys = ["fichaId", "competicionId"])
+data class FichaCompeticionE(val fichaId: Long, val competicionId: Long)
+
 @Dao
 interface BetDao {
+    @Query("SELECT * FROM ficha") suspend fun fichas(): List<FichaE>
+    @Query("SELECT * FROM ficha_competicion") suspend fun vinculos(): List<FichaCompeticionE>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun poner(f: FichaE): Long
+    @Insert suspend fun vincular(v: FichaCompeticionE)
+    @Query("DELETE FROM ficha WHERE id = :id") suspend fun borrarFicha(id: Long)
+    @Query("DELETE FROM ficha_competicion WHERE fichaId = :id") suspend fun desvincular(id: Long)
+    @Query("DELETE FROM ficha") suspend fun vaciarFichas()
+    @Query("DELETE FROM ficha_competicion") suspend fun vaciarVinculos()
+
+    @Transaction
+    suspend fun aplicar(guardar: List<Pair<FichaE, Set<Long>>>, borrar: List<Long>) {
+        borrar.forEach { desvincular(it); borrarFicha(it) }
+        guardar.forEach { (ficha, competiciones) ->
+            val id = poner(ficha)
+            desvincular(id)
+            competiciones.forEach { vincular(FichaCompeticionE(id, it)) }
+        }
+    }
+
     @Query("SELECT * FROM cuenta ORDER BY nombre") suspend fun cuentas(): List<CuentaE>
     @Query("SELECT * FROM movimiento ORDER BY fecha DESC, id DESC") suspend fun movimientos(): List<MovimientoE>
     @Query("SELECT * FROM movimiento WHERE cuentaId = :cuentaId AND (:tipo IS NULL OR tipo = :tipo) ORDER BY fecha DESC, id DESC LIMIT :limite OFFSET :desde")
@@ -35,7 +64,14 @@ interface BetDao {
     @Query("DELETE FROM movimiento") suspend fun vaciarMovimientos()
 
     @Transaction
-    suspend fun reemplazar(cuentas: List<CuentaE>, movimientos: List<MovimientoE>) {
+    suspend fun reemplazar(
+        cuentas: List<CuentaE>, movimientos: List<MovimientoE>,
+        fichas: List<FichaE>, vinculos: List<FichaCompeticionE>,
+    ) {
+        vaciarVinculos()
+        vaciarFichas()
+        fichas.forEach { poner(it) }
+        vinculos.forEach { vincular(it) }
         vaciarMovimientos()
         vaciarCuentas()
         cuentas.forEach { insertar(it) }
@@ -43,7 +79,7 @@ interface BetDao {
     }
 }
 
-@Database(entities = [CuentaE::class, MovimientoE::class], version = 2, exportSchema = false)
+@Database(entities = [CuentaE::class, MovimientoE::class, FichaE::class, FichaCompeticionE::class], version = 3, exportSchema = false)
 abstract class BetDb : RoomDatabase() {
     abstract fun dao(): BetDao
 }

@@ -40,7 +40,10 @@ fun Principal(vm: BetViewModel) {
     var renombrar by remember { mutableStateOf(false) }
     var borrar by remember { mutableStateOf(false) }
     val r = vm.cuentas.firstOrNull { it.cuenta.id == vm.cuentaAbierta }
-    val atras = { ruta = when (ruta) { "historial" -> "detalle"; "detalle", "todas" -> "cuentas"; else -> "" } }
+    val atras = {
+        if (ruta != "catalogo" || !vm.volverCatalogo())
+            ruta = when (ruta) { "historial" -> "detalle"; "detalle", "todas" -> "cuentas"; else -> "" }
+    }
     BackHandler(enabled = ruta.isNotEmpty(), onBack = atras)
 
     Column(Modifier.fillMaxSize()) {
@@ -61,6 +64,7 @@ fun Principal(vm: BetViewModel) {
                                         ruta == "detalle" -> r?.cuenta?.nombre.orEmpty()
                     ruta == "historial" -> "Movimientos"
                     ruta == "respaldo" -> "Respaldo"
+                    ruta == "catalogo" -> tituloCatalogo(vm)
                     else -> "Ajustes"
                 },
                 Modifier.weight(1f), fontSize = 24.sp, maxLines = 1,
@@ -73,7 +77,7 @@ fun Principal(vm: BetViewModel) {
                 }
             }
         }
-        key(pestana, ruta) {
+        key(pestana, ruta, vm.deporteAbierto, vm.listaAbierta) {
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState())
                     .padding(start = 20.dp, end = 20.dp, bottom = 20.dp, top = if (pestana == "Inicio") 0.dp else 12.dp),
@@ -86,9 +90,13 @@ fun Principal(vm: BetViewModel) {
                                         ruta == "historial" -> Historial(vm)
                     ruta == "detalle" -> r?.let { Detalle(vm, it) { vm.verHistorial(it.cuenta.id, null); ruta = "historial" } }
                     ruta == "respaldo" -> Respaldo(vm)
+                    ruta == "catalogo" -> Catalogo(vm)
                     else -> {
                         Opcion(IconoCuentas, "Cuentas", "Saldos, depósitos y retiros") { ruta = "cuentas" }
-                                                Opcion(IconoRespaldo, "Respaldo", "Guardar y restaurar tus datos") { ruta = "respaldo" }
+                                                Opcion(IconoCatalogo, "Catálogo", "Deportes, equipos, mercados y casas") {
+                            vm.deporteAbierto = 0; vm.listaAbierta = null; ruta = "catalogo"
+                        }
+                        Opcion(IconoRespaldo, "Respaldo", "Guardar y restaurar tus datos") { ruta = "respaldo" }
                     }
                 }
             }

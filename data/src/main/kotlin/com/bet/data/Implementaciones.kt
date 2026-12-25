@@ -95,7 +95,7 @@ object Proveedor {
     fun repositorio(context: Context): Repositorio = RepositorioRoom(
         synchronized(this) {
             db ?: Room.databaseBuilder<BetDb>(context.applicationContext, "bet.db")
-                .setDriver(AndroidSQLiteDriver()).addMigrations(DE_1_A_2).build().also { db = it }
+                .setDriver(AndroidSQLiteDriver()).build().also { db = it }
         }.dao()
     )
 }

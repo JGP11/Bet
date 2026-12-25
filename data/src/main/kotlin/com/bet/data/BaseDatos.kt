@@ -1,9 +1,6 @@
 package com.bet.data
 
 import androidx.room3.*
-import androidx.room3.migration.Migration
-import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.async.executeSQL
 
 @Entity(tableName = "cuenta")
 data class CuentaE(@PrimaryKey(autoGenerate = true) val id: Long, val nombre: String, val moneda: String)
@@ -44,9 +41,3 @@ abstract class BetDb : RoomDatabase() {
     abstract fun dao(): BetDao
 }
 
-/** Agrega la nota sin borrar nada. */
-val DE_1_A_2 = object : Migration(1, 2) {
-    override suspend fun migrate(connection: SQLiteConnection) {
-        connection.executeSQL("ALTER TABLE movimiento ADD COLUMN nota TEXT NOT NULL DEFAULT ''")
-    }
-}

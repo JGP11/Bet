@@ -1,6 +1,6 @@
 package com.bet.domain
 
-data class ResumenCuenta(val cuenta: Cuenta, val saldo: Dinero, val ultimos: List<Movimiento>)
+data class ResumenCuenta(val cuenta: Cuenta, val saldo: Dinero, val ultimos: List<Movimiento>, val enInicio: Boolean)
 data class Pagina<T>(val items: List<T>, val numero: Int, val total: Int)
 
 private fun paginas(cantidad: Int, tamano: Int) = maxOf(1, (cantidad + tamano - 1) / tamano)
@@ -18,7 +18,7 @@ class VerCuentas(private val repo: Repositorio, private val prefs: Preferencias)
         val totales = repo.totales()
         val inicio = cuentas.firstOrNull { it.id == prefs.cuentaInicio() } ?: cuentas.minByOrNull { it.id }
         return cuentas.sortedBy { it.id != inicio?.id }.map {
-            ResumenCuenta(it, saldo(it.id, totales, emptyList()), repo.movimientos(it.id, null, 3, 0))
+            ResumenCuenta(it, saldo(it.id, totales, emptyList()), repo.movimientos(it.id, null, 3, 0), it.id == inicio?.id)
         }
     }
 }

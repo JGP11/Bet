@@ -19,9 +19,9 @@ interface Repositorio {
 }
 
 interface Acceso {
-    fun usuario(): String?
+    fun hayPin(): Boolean
     /** Devuelve el código de recuperación. */
-    suspend fun crear(usuario: String, pin: String): String
+    suspend fun crear(pin: String): String
     suspend fun verificar(pin: String): Boolean
     suspend fun codigoValido(codigo: String): Boolean
     fun fallos(): Int

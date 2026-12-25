@@ -26,6 +26,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.YearMonth
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -64,7 +67,6 @@ fun Linea(vm: BetViewModel, m: Movimiento) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorMovimiento(vm: BetViewModel, base: Movimiento, cerrar: () -> Unit) {
     var tipo by remember { mutableStateOf(base.tipo) }
@@ -84,7 +86,14 @@ fun EditorMovimiento(vm: BetViewModel, base: Movimiento, cerrar: () -> Unit) {
                 }
                 OutlinedTextField(monto, { monto = it }, label = { Text("Monto") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                OutlinedButton({ calendario = true }, Modifier.fillMaxWidth()) { Text("Fecha: ${fecha.format(formatoDia)}") }
+                val hoy = LocalDate.now()
+                fun poner(dia: LocalDate) { fecha = LocalDateTime.of(dia, fecha.toLocalTime()) }
+                Text("Fecha: ${fecha.format(formatoDia)}")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(fecha.toLocalDate() == hoy, { poner(hoy) }, { Text("Hoy") })
+                    FilterChip(fecha.toLocalDate() == hoy.minusDays(1), { poner(hoy.minusDays(1)) }, { Text("Ayer") })
+                    FilterChip(fecha.toLocalDate() < hoy.minusDays(1), { calendario = true }, { Text("Otra") })
+                }
                 OutlinedTextField(nota, { nota = it.take(100) }, label = { Text("Nota (opcional)") }, singleLine = true)
             }
         },
@@ -99,20 +108,49 @@ fun EditorMovimiento(vm: BetViewModel, base: Movimiento, cerrar: () -> Unit) {
         },
         dismissButton = { TextButton(cerrar) { Text("Cancelar") } },
     )
-    if (calendario) {
-        val estado = rememberDatePickerState(fecha.toLocalDate().atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
-        DatePickerDialog(
-            onDismissRequest = { calendario = false },
-            confirmButton = {
-                TextButton({
-                    estado.selectedDateMillis?.let {
-                        fecha = LocalDateTime.of(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate(), fecha.toLocalTime())
-                    }
-                    calendario = false
-                }) { Text("Aceptar") }
-            },
-        ) { DatePicker(estado) }
+    if (calendario) Calendario(fecha.toLocalDate(), { calendario = false }) {
+        fecha = LocalDateTime.of(it, fecha.toLocalTime())
+        calendario = false
     }
+}
+
+/** Calendario compacto: un mes, celdas pequeñas. */
+@Composable
+private fun Calendario(actual: LocalDate, cerrar: () -> Unit, elegir: (LocalDate) -> Unit) {
+    var mes by remember { mutableStateOf(YearMonth.from(actual)) }
+    AlertDialog(
+        onDismissRequest = cerrar,
+        confirmButton = { TextButton(cerrar) { Text("Cancelar") } },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton({ mes = mes.minusMonths(1) }) { Text("‹", fontSize = 22.sp) }
+                    Text(mes.format(formatoMes))
+                    TextButton({ mes = mes.plusMonths(1) }) { Text("›", fontSize = 22.sp) }
+                }
+                val vacias = mes.atDay(1).dayOfWeek.value - 1
+                val celdas = List(vacias) { 0 } + (1..mes.lengthOfMonth()).toList()
+                Row { "LMMJVSD".forEach { Box(Modifier.size(34.dp), Alignment.Center) { Text("$it", fontSize = 12.sp) } } }
+                celdas.chunked(7).forEach { semana ->
+                    Row {
+                        (0..6).forEach { i ->
+                            val dia = semana.getOrElse(i) { 0 }
+                            val marcado = dia != 0 && mes.atDay(dia) == actual
+                            Box(
+                                Modifier.size(34.dp)
+                                    .background(if (marcado) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
+                                    .clickable(enabled = dia != 0) { elegir(mes.atDay(dia)) },
+                                Alignment.Center,
+                            ) {
+                                if (dia != 0) Text("$dia", fontSize = 13.sp,
+                                    color = if (marcado) Color.White else MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable

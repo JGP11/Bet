@@ -4,17 +4,11 @@ const val LARGO_PIN = 4
 private const val INTENTOS = 5
 private const val ESPERA_MS = 30_000L
 
-fun validarUsuario(usuario: String): String {
-    val limpio = usuario.trim()
-    require(limpio.length in 1..20) { "Escribe un usuario de hasta 20 letras" }
-    return limpio
-}
-
 class CrearAcceso(private val acceso: Acceso) {
-    suspend operator fun invoke(usuario: String, pin: String, repetido: String): String {
+    suspend operator fun invoke(pin: String, repetido: String): String {
         require(pin.length == LARGO_PIN && pin.all { it.isDigit() }) { "El PIN son $LARGO_PIN números" }
         require(pin == repetido) { "Los PIN no coinciden" }
-        return acceso.crear(validarUsuario(usuario), pin)
+        return acceso.crear(pin)
     }
 }
 
@@ -46,7 +40,7 @@ class Casos(private val repo: Repositorio, private val acceso: Acceso, private v
     val entrar = Entrar(acceso)
     val validarCodigo = ValidarCodigo(acceso)
 
-    fun usuario() = acceso.usuario()
+    fun hayPin() = acceso.hayPin()
     fun elegirCuentaInicio(id: Long) = prefs.elegirCuentaInicio(id)
     fun diasSinRespaldo() = acceso.diasSinRespaldo()
     suspend fun exportar() = repo.exportar()

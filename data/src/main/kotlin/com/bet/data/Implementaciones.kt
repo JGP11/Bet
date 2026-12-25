@@ -77,13 +77,13 @@ class AccesoLocal(context: Context) : Acceso, Preferencias {
         return MessageDigest.isEqual(hash(valor, sal).toByteArray(), p.getString(nombre, "")!!.toByteArray())
     }
 
-    override fun usuario(): String? = p.getString("usuario", null)
-    override suspend fun crear(usuario: String, pin: String): String = withContext(Dispatchers.Default) {
+    override fun hayPin() = p.contains("pin") || p.contains("usuario")
+    override suspend fun crear(pin: String): String = withContext(Dispatchers.Default) {
         val azar = SecureRandom()
         val sal = ByteArray(16).also { azar.nextBytes(it) }
         val letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         val codigo = (1..12).map { letras[azar.nextInt(letras.length)] }.joinToString("")
-        p.edit().putString("usuario", usuario).putString("sal", Base64.encodeToString(sal, Base64.NO_WRAP))
+        p.edit().putBoolean("pin", true).putString("sal", Base64.encodeToString(sal, Base64.NO_WRAP))
             .putString("clave", hash(pin, sal)).putString("codigo", hash(codigo, sal))
             .putInt("fallos", 0).putLong("hasta", 0L).commit()
         codigo

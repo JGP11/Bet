@@ -82,8 +82,8 @@ class CasosTest {
         var fallos = 0
         var hasta = 0L
         val acceso = object : Acceso {
-            override fun usuario() = "jose"
-            override suspend fun crear(usuario: String, pin: String) = "X"
+            override fun hayPin() = true
+            override suspend fun crear(pin: String) = "X"
             override suspend fun verificar(pin: String) = pin == "1234"
             override suspend fun codigoValido(codigo: String) = false
             override fun fallos() = fallos
@@ -98,7 +98,7 @@ class CasosTest {
         assertFailsWith<IllegalArgumentException> { entrar("1234") }
         reloj += 30_000
         entrar("1234")
-        assertFailsWith<IllegalArgumentException> { CrearAcceso(acceso)("jose", "12", "12") }
+        assertFailsWith<IllegalArgumentException> { CrearAcceso(acceso)("12", "12") }
         Unit
     }
 

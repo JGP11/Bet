@@ -1,6 +1,7 @@
 package com.bet.presentation
 
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
@@ -48,13 +49,16 @@ fun Principal(vm: BetViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (ruta.isNotEmpty()) IconButton(atras) { Icon(IconoVolver, "Volver") }
+            if (pestana == "Inicio") {
+                Image(LogoBet, null, Modifier.size(40.dp))
+                Spacer(Modifier.width(8.dp))
+            }
             Text(
                 when {
                     pestana == "Inicio" -> "BET"
                     ruta == "cuentas" -> "Cuentas"
                     ruta == "todas" -> "Todas las cuentas"
-                    ruta == "inicio" -> "Cuenta en Inicio"
-                    ruta == "detalle" -> r?.cuenta?.nombre.orEmpty()
+                                        ruta == "detalle" -> r?.cuenta?.nombre.orEmpty()
                     ruta == "historial" -> "Movimientos"
                     ruta == "respaldo" -> "Respaldo"
                     else -> "Ajustes"
@@ -71,21 +75,20 @@ fun Principal(vm: BetViewModel) {
         }
         key(pestana, ruta) {
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, bottom = 20.dp, top = if (pestana == "Inicio") 0.dp else 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when {
                     pestana == "Inicio" -> Inicio(vm)
                     ruta == "cuentas" -> Cuentas(vm, { vm.abrirCuenta(it); ruta = "detalle" }) { ruta = "todas" }
                     ruta == "todas" -> TodasCuentas(vm) { vm.abrirCuenta(it); ruta = "detalle" }
-                    ruta == "inicio" -> CuentaInicio(vm)
-                    ruta == "historial" -> Historial(vm)
+                                        ruta == "historial" -> Historial(vm)
                     ruta == "detalle" -> r?.let { Detalle(vm, it) { vm.verHistorial(it.cuenta.id, null); ruta = "historial" } }
                     ruta == "respaldo" -> Respaldo(vm)
                     else -> {
                         Opcion(IconoCuentas, "Cuentas", "Saldos, depósitos y retiros") { ruta = "cuentas" }
-                        Opcion(IconoInicio, "Cuenta en Inicio", "El saldo que ves al entrar") { ruta = "inicio" }
-                        Opcion(IconoRespaldo, "Respaldo", "Guardar y restaurar tus datos") { ruta = "respaldo" }
+                                                Opcion(IconoRespaldo, "Respaldo", "Guardar y restaurar tus datos") { ruta = "respaldo" }
                     }
                 }
             }

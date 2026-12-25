@@ -33,7 +33,6 @@ import java.time.LocalDate
 
 @Composable
 fun Inicio(vm: BetViewModel) {
-    Spacer(Modifier.height(12.dp))
     val r = vm.cuentas.firstOrNull()
     if (r == null) Text("Crea tu primera cuenta en Ajustes, en Cuentas.")
     else Tarjeta(oscura = true) {
@@ -43,16 +42,3 @@ fun Inicio(vm: BetViewModel) {
     }
 }
 
-/** Ajustes: elegir la cuenta que se ve en Inicio. */
-@Composable
-fun CuentaInicio(vm: BetViewModel) {
-    var pagina by remember { mutableStateOf(1) }
-    val p = paginar(vm.cuentas, pagina, 5)
-    p.items.forEach { r ->
-        val elegida = r.cuenta.id == vm.cuentas.firstOrNull()?.cuenta?.id
-        Opcion(IconoCuentas, r.cuenta.nombre, if (elegida) "Se muestra en Inicio" else r.cuenta.moneda) {
-            vm.hacer { vm.casos.elegirCuentaInicio(r.cuenta.id) }
-        }
-    }
-    Paginador(p.numero, p.total) { pagina = it }
-}

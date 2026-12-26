@@ -48,13 +48,13 @@ fun Principal(vm: BetViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.statusBarsPadding().fillMaxWidth().height(64.dp).padding(start = if (ruta.isEmpty()) 20.dp else 4.dp, end = 4.dp),
+            Modifier.statusBarsPadding().fillMaxWidth().height(64.dp).padding(start = if (ruta.isEmpty()) 12.dp else 0.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (ruta.isNotEmpty()) IconButton(atras) { Icon(IconoVolver, "Volver") }
             if (pestana == "Inicio") {
-                Image(LogoBet, null, Modifier.size(40.dp))
-                Spacer(Modifier.width(8.dp))
+                Image(LogoBet, null, Modifier.size(34.dp, 22.dp))
+                Spacer(Modifier.width(6.dp))
             }
             Text(
                 when {
@@ -73,6 +73,10 @@ fun Principal(vm: BetViewModel) {
                 IconButton({ menu = true }) { Icon(IconoMas, "Opciones") }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Renombrar") }, { menu = false; renombrar = true })
+                    DropdownMenuItem({ Text("Quitar ${vm.monedaAbierta}") }, {
+                        menu = false
+                        r?.let { vm.hacer { vm.casos.quitarMoneda(it.cuenta, vm.monedaAbierta) } }
+                    })
                     DropdownMenuItem({ Text("Eliminar cuenta") }, { menu = false; borrar = true })
                 }
             }

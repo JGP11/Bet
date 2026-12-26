@@ -85,10 +85,10 @@ fun Bloqueo(vm: BetViewModel) {
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Image(LogoBet, null, Modifier.size(40.dp))
-                Spacer(Modifier.width(8.dp))
+                Image(LogoBet, null, Modifier.size(34.dp, 22.dp))
+                Spacer(Modifier.width(6.dp))
                 Text("BET", fontSize = 20.sp, letterSpacing = 3.sp)
             }
             Column(
@@ -118,7 +118,7 @@ fun Bloqueo(vm: BetViewModel) {
                     }
                     Paso.CUENTA -> {
                         Text("Crea tu primera cuenta", fontSize = 20.sp)
-                        OutlinedTextField(escrito, { escrito = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nombre") })
+                        OutlinedTextField(escrito, { escrito = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Casa") })
                         OutlinedTextField(moneda, { moneda = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Moneda (USD, VES…)") })
                     }
                     Paso.RECUPERAR ->
@@ -130,7 +130,7 @@ fun Bloqueo(vm: BetViewModel) {
                 Paso.BIENVENIDA -> Boton("Comenzar") { paso = Paso.PIN }
                 Paso.CODIGO -> Boton("Ya lo guardé") { if (vm.cuentas.isEmpty()) paso = Paso.CUENTA else vm.abierto = true }
                 Paso.CUENTA -> {
-                    Boton("Crear cuenta") { vm.hacer({ vm.abierto = true }) { vm.casos.guardarCuenta(Cuenta(0, escrito, moneda)) } }
+                    Boton("Crear cuenta") { vm.hacer({ vm.abierto = true }) { vm.casos.guardarCuenta(Cuenta(0, escrito, listOf(moneda))) } }
                     TextButton({ vm.abierto = true }) { Text("Omitir") }
                 }
                 Paso.ENTRAR -> TextButton({ escrito = ""; pin = ""; paso = Paso.RECUPERAR }) { Text("Olvidé mi PIN") }

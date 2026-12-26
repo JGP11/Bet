@@ -14,6 +14,7 @@ class BetViewModel(val casos: Casos) : ViewModel() {
     var filtro by mutableStateOf<Movimiento.Tipo?>(null); private set
     var dias by mutableStateOf(casos.diasSinRespaldo()); private set
     var cuentaAbierta by mutableStateOf(0L); private set
+    var monedaAbierta by mutableStateOf("")
     private var cuentaHistorial = 0L
     private var pagina = 1
 
@@ -23,14 +24,18 @@ class BetViewModel(val casos: Casos) : ViewModel() {
 
     /** Sube un nivel dentro del Catálogo; false si ya está en la raíz. */
     fun volverCatalogo(): Boolean = when {
-        listaAbierta != null && listaAbierta != Lista.CASA -> { listaAbierta = null; true }
-        listaAbierta == Lista.CASA || deporteAbierto != 0L -> { listaAbierta = null; deporteAbierto = 0L; true }
+        listaAbierta != null -> { listaAbierta = null; true }
+        deporteAbierto != 0L -> { deporteAbierto = 0L; true }
         else -> false
     }
 
     init { hacer {} }
 
-    fun abrirCuenta(id: Long) { cuentaAbierta = id }
+    fun abrirCuenta(id: Long) {
+        cuentaAbierta = id
+        val billeteras = cuentas.firstOrNull { it.cuenta.id == id }?.billeteras.orEmpty()
+        monedaAbierta = (billeteras.firstOrNull { it.enInicio } ?: billeteras.firstOrNull())?.moneda.orEmpty()
+    }
 
     fun verHistorial(cuentaId: Long, tipo: Movimiento.Tipo?) {
         cuentaHistorial = cuentaId; filtro = tipo; pagina = 1
@@ -47,7 +52,7 @@ class BetViewModel(val casos: Casos) : ViewModel() {
                 accion()
                 cuentas = casos.verCuentas()
                 fichas = casos.catalogo.ver()
-                if (cuentaHistorial != 0L) historial = casos.verHistorial(cuentaHistorial, filtro, pagina)
+                if (cuentaHistorial != 0L) historial = casos.verHistorial(cuentaHistorial, monedaAbierta, filtro, pagina)
                 dias = casos.diasSinRespaldo()
                 alTerminar()
             } catch (e: Exception) {

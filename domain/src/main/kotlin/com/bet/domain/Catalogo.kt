@@ -4,11 +4,12 @@ import java.text.Normalizer
 import java.time.LocalDateTime
 
 enum class TipoEvento { ENFRENTAMIENTO, VARIOS_PARTICIPANTES }
-enum class Lista { DEPORTE, COMPETICION, PARTICIPANTE, JUGADOR, MERCADO, CASA }
+enum class Lista { DEPORTE, COMPETICION, PARTICIPANTE, JUGADOR, MERCADO }
 
-data class Cuenta(val id: Long, val nombre: String, val moneda: String)
+/** La cuenta es la casa de apuestas; tiene una billetera por moneda. */
+data class Cuenta(val id: Long, val nombre: String, val monedas: List<String>)
 
-/** Un nombre del Catálogo. deporteId es 0 en deportes y casas. */
+/** Un nombre del Catálogo. deporteId es 0 en los deportes. */
 data class Ficha(
     val id: Long,
     val lista: Lista,

@@ -34,11 +34,11 @@ import java.time.LocalDate
 @Composable
 fun Inicio(vm: BetViewModel) {
     val r = vm.cuentas.firstOrNull()
-    if (r == null) Text("Crea tu primera cuenta en Ajustes, en Cuentas.")
+    val b = r?.billeteras?.firstOrNull { it.enInicio }
+    if (r == null || b == null) Text("Crea tu primera cuenta en Ajustes, en Cuentas.")
     else Tarjeta(oscura = true) {
-        Text("${r.cuenta.nombre} · ${r.cuenta.moneda}")
-        Text(r.saldo.texto(), fontSize = 36.sp)
-        if (r.saldo.centimos < 0) Text("Saldo negativo: revisa si falta un depósito")
+        Text("${r.cuenta.nombre} · ${b.moneda}")
+        Text(b.saldo.texto(), fontSize = 36.sp)
+        if (b.saldo.centimos < 0) Text("Saldo negativo: revisa si falta un depósito")
     }
 }
-

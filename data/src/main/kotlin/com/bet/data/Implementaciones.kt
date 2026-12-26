@@ -30,30 +30,35 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio, CatalogoRepositori
     override suspend fun aplicar(guardar: List<Ficha>, borrar: List<Long>) =
         dao.aplicar(guardar.map { it.e() to it.competiciones }, borrar)
 
-    private fun Cuenta.e() = CuentaE(id, nombre, moneda)
+    private fun Cuenta.e() = CuentaE(id, nombre)
     private fun Movimiento.e() =
-        MovimientoE(id, cuentaId, tipo.name, monto.centimos, (fecha ?: LocalDateTime.now()).toString(), nota)
+        MovimientoE(id, cuentaId, tipo.name, monto.centimos, (fecha ?: LocalDateTime.now()).toString(), nota, moneda)
 
-    override suspend fun cuentas() = dao.cuentas().map { Cuenta(it.id, it.nombre, it.moneda) }
-    private fun MovimientoE.dominio() =
-        Movimiento(cuentaId, Movimiento.Tipo.valueOf(tipo), Dinero(centimos), id, LocalDateTime.parse(fecha), nota)
+    override suspend fun cuentas(): List<Cuenta> {
+        val monedas = dao.monedas().groupBy({ it.cuentaId }, { it.codigo })
+        return dao.cuentas().map { Cuenta(it.id, it.nombre, monedas[it.id].orEmpty()) }
+    }
+    private fun MovimientoE.dominio() = Movimiento(
+        cuentaId, Movimiento.Tipo.valueOf(tipo), Dinero(centimos), id, LocalDateTime.parse(fecha), nota, moneda)
 
     override suspend fun movimientos() = dao.movimientos().map { it.dominio() }
-    override suspend fun movimientos(cuentaId: Long, tipo: Movimiento.Tipo?, limite: Int, desde: Int) =
-        dao.pagina(cuentaId, tipo?.name, limite, desde).map { it.dominio() }
-    override suspend fun contar(cuentaId: Long, tipo: Movimiento.Tipo?) = dao.contar(cuentaId, tipo?.name)
+    override suspend fun movimientos(cuentaId: Long, moneda: String, tipo: Movimiento.Tipo?, limite: Int, desde: Int) =
+        dao.pagina(cuentaId, moneda, tipo?.name, limite, desde).map { it.dominio() }
+    override suspend fun contar(cuentaId: Long, moneda: String, tipo: Movimiento.Tipo?) =
+        dao.contar(cuentaId, moneda, tipo?.name)
     override suspend fun movimiento(id: Long) = dao.porId(id)?.dominio()
     override suspend fun totales() = dao.sumas().map {
-        Movimiento(it.cuentaId, Movimiento.Tipo.valueOf(it.tipo), Dinero(it.total))
+        Movimiento(it.cuentaId, Movimiento.Tipo.valueOf(it.tipo), Dinero(it.total), moneda = it.moneda)
     }
-    override suspend fun guardar(cuenta: Cuenta) = if (cuenta.id == 0L) dao.insertar(cuenta.e()) else dao.actualizar(cuenta.e())
-    override suspend fun borrar(cuenta: Cuenta) = dao.borrar(cuenta.e())
+    override suspend fun guardar(cuenta: Cuenta) = dao.guardarCuenta(cuenta.e(), cuenta.monedas)
+    override suspend fun borrar(cuenta: Cuenta) = dao.borrarCuenta(cuenta.e())
     override suspend fun guardar(movimiento: Movimiento) =
         if (movimiento.id == 0L) dao.insertar(movimiento.e()) else dao.actualizar(movimiento.e())
     override suspend fun borrar(movimiento: Movimiento) = dao.borrar(movimiento.e())
 
     override suspend fun exportar(): String = JSONObject()
-        .put("version", 3)
+        .put("version", 4)
+        .put("monedas", JSONArray(dao.monedas().map { JSONObject().put("cuentaId", it.cuentaId).put("codigo", it.codigo) }))
         .put("fichas", JSONArray(dao.fichas().map {
             JSONObject().put("id", it.id).put("lista", it.lista).put("nombre", it.nombre).put("deporteId", it.deporteId)
                 .put("tipoEvento", it.tipoEvento).put("usaLinea", it.usaLinea).put("esDeJugador", it.esDeJugador)
@@ -63,26 +68,34 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio, CatalogoRepositori
             JSONObject().put("fichaId", it.fichaId).put("competicionId", it.competicionId)
         }))
         .put("cuentas", JSONArray(dao.cuentas().map {
-            JSONObject().put("id", it.id).put("nombre", it.nombre).put("moneda", it.moneda)
+            JSONObject().put("id", it.id).put("nombre", it.nombre)
         }))
         .put("movimientos", JSONArray(dao.movimientos().map {
             JSONObject().put("id", it.id).put("cuentaId", it.cuentaId).put("tipo", it.tipo)
-                .put("centimos", it.centimos).put("fecha", it.fecha).put("nota", it.nota)
+                .put("centimos", it.centimos).put("fecha", it.fecha).put("nota", it.nota).put("moneda", it.moneda)
         }))
         .toString()
 
     /** Se lee todo antes de tocar la base: un archivo malo no borra nada. */
     override suspend fun importar(texto: String) {
         val o = JSONObject(texto)
-        require(o.getInt("version") in 1..3) { "Respaldo de otra versión" }
+        require(o.getInt("version") in 1..4) { "Respaldo de otra versión" }
         fun lista(n: String) = o.getJSONArray(n).let { a -> List(a.length()) { a.getJSONObject(it) } }
-        val cuentas = lista("cuentas").map { CuentaE(it.getLong("id"), it.getString("nombre"), it.getString("moneda")) }
+        val cuentas = lista("cuentas").map { CuentaE(it.getLong("id"), it.getString("nombre")) }
+        // Antes de la versión 4 cada cuenta tenía una sola moneda.
+        val anterior = if (o.has("monedas")) emptyMap() else
+            lista("cuentas").associate { it.getLong("id") to it.getString("moneda") }
+        val monedas = if (o.has("monedas")) lista("monedas").map { MonedaE(it.getLong("cuentaId"), it.getString("codigo")) }
+            else anterior.map { MonedaE(it.key, it.value) }
         val movimientos = lista("movimientos").map {
             Movimiento.Tipo.valueOf(it.getString("tipo"))
             LocalDateTime.parse(it.getString("fecha"))
-            MovimientoE(it.getLong("id"), it.getLong("cuentaId"), it.getString("tipo"), it.getLong("centimos"), it.getString("fecha"), it.optString("nota"))
+            val cuentaId = it.getLong("cuentaId")
+            MovimientoE(it.getLong("id"), cuentaId, it.getString("tipo"), it.getLong("centimos"), it.getString("fecha"),
+                it.optString("nota"), it.optString("moneda", anterior[cuentaId].orEmpty()))
         }
-        val fichas = (if (o.has("fichas")) lista("fichas") else emptyList()).map {
+        val fichas = (if (o.has("fichas")) lista("fichas") else emptyList())
+            .filter { it.getString("lista") != "CASA" }.map {
             Lista.valueOf(it.getString("lista"))
             FichaE(it.getLong("id"), it.getString("lista"), it.getString("nombre"), it.getLong("deporteId"),
                 it.getString("tipoEvento"), it.getBoolean("usaLinea"), it.getBoolean("esDeJugador"), it.getBoolean("oculto"))
@@ -90,7 +103,7 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio, CatalogoRepositori
         val vinculos = (if (o.has("vinculos")) lista("vinculos") else emptyList()).map {
             FichaCompeticionE(it.getLong("fichaId"), it.getLong("competicionId"))
         }
-        dao.reemplazar(cuentas, movimientos, fichas, vinculos)
+        dao.reemplazar(cuentas, monedas, movimientos, fichas, vinculos)
     }
 }
 
@@ -125,7 +138,10 @@ class AccesoLocal(context: Context) : Acceso, Preferencias {
     override fun bloqueadoHasta() = p.getLong("hasta", 0L)
     override fun guardarIntentos(fallos: Int, hasta: Long) { p.edit().putInt("fallos", fallos).putLong("hasta", hasta).commit() }
     override fun cuentaInicio() = p.getLong("inicio", 0L)
-    override fun elegirCuentaInicio(id: Long) { p.edit().putLong("inicio", id).apply() }
+    override fun monedaInicio() = p.getString("moneda", "").orEmpty()
+    override fun elegirInicio(cuentaId: Long, moneda: String) {
+        p.edit().putLong("inicio", cuentaId).putString("moneda", moneda).apply()
+    }
     override fun diasSinRespaldo(): Long? = p.getLong("respaldo", 0L).takeIf { it > 0 }
         ?.let { (System.currentTimeMillis() - it) / 86_400_000 }
     override fun respaldado() { p.edit().putLong("respaldo", System.currentTimeMillis()).apply() }

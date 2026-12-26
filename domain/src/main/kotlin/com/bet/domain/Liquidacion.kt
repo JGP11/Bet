@@ -62,12 +62,12 @@ fun Boleto.montoPropio(): Dinero = if (esGratis) Dinero(0) else monto
 
 fun Boleto.ganancia(): Dinero? = retorno()?.let { it - montoPropio() }
 
-fun saldo(cuentaId: Long, movimientos: List<Movimiento>, boletos: List<Boleto>): Dinero {
+fun saldo(cuentaId: Long, movimientos: List<Movimiento>, boletos: List<Boleto>, moneda: String? = null): Dinero {
     var total = Dinero(0)
-    movimientos.filter { it.cuentaId == cuentaId }.forEach {
+    movimientos.filter { it.cuentaId == cuentaId && (moneda == null || it.moneda == moneda) }.forEach {
         total = if (it.tipo == Movimiento.Tipo.DEPOSITO) total + it.monto else total - it.monto
     }
-    boletos.filter { it.cuentaId == cuentaId && !it.eliminado }.forEach {
+    boletos.filter { it.cuentaId == cuentaId && !it.eliminado && (moneda == null || it.moneda == moneda) }.forEach {
         total = total - it.montoPropio() + (it.retorno() ?: Dinero(0))
     }
     return total

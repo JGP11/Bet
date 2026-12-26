@@ -49,7 +49,7 @@ class CatalogoTest {
     }
 
     @Test fun buscaPorPaginas() {
-        val f = (1L..8L).map { Ficha(it, Lista.CASA, "Casa $it") }
-        assertEquals(2, buscar(f, Lista.CASA, 0, "casa", 2).items.size)
+        val f = (1L..8L).map { Ficha(it, Lista.JUGADOR, "Jugador $it") }
+        assertEquals(2, buscar(f, Lista.JUGADOR, 0, "jugador", 2).items.size)
     }
 }

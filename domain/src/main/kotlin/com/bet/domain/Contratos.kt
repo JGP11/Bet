@@ -5,10 +5,10 @@ import java.math.BigDecimal
 interface Repositorio {
     suspend fun cuentas(): List<Cuenta>
     suspend fun movimientos(): List<Movimiento>
-    suspend fun movimientos(cuentaId: Long, tipo: Movimiento.Tipo?, limite: Int, desde: Int): List<Movimiento>
-    suspend fun contar(cuentaId: Long, tipo: Movimiento.Tipo?): Int
+    suspend fun movimientos(cuentaId: Long, moneda: String, tipo: Movimiento.Tipo?, limite: Int, desde: Int): List<Movimiento>
+    suspend fun contar(cuentaId: Long, moneda: String, tipo: Movimiento.Tipo?): Int
     suspend fun movimiento(id: Long): Movimiento?
-    /** Una suma por cuenta y tipo, sin leer cada movimiento. */
+    /** Una suma por cuenta, moneda y tipo, sin leer cada movimiento. */
     suspend fun totales(): List<Movimiento>
     suspend fun guardar(cuenta: Cuenta)
     suspend fun borrar(cuenta: Cuenta)
@@ -33,7 +33,8 @@ interface Acceso {
 
 interface Preferencias {
     fun cuentaInicio(): Long
-    fun elegirCuentaInicio(id: Long)
+    fun monedaInicio(): String
+    fun elegirInicio(cuentaId: Long, moneda: String)
 }
 
 /** Acepta "10", "10,5" o "10.50"; null si no es un importe positivo. */

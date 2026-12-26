@@ -4,17 +4,18 @@ import kotlin.test.*
 import kotlinx.coroutines.runBlocking
 
 private class Memoria : Repositorio {
-    val c = mutableListOf(Cuenta(1, "Principal", "USD"))
+    val c = mutableListOf(Cuenta(1, "Principal", listOf("USD")))
     val m = mutableListOf<Movimiento>()
     private var id = 0L
     override suspend fun cuentas() = c.toList()
     override suspend fun movimientos() = m.toList()
-    override suspend fun movimientos(cuentaId: Long, tipo: Movimiento.Tipo?, limite: Int, desde: Int) =
-        m.filter { it.cuentaId == cuentaId && (tipo == null || it.tipo == tipo) }.drop(desde).take(limite)
-    override suspend fun contar(cuentaId: Long, tipo: Movimiento.Tipo?) = movimientos(cuentaId, tipo, m.size, 0).size
+    override suspend fun movimientos(cuentaId: Long, moneda: String, tipo: Movimiento.Tipo?, limite: Int, desde: Int) =
+        m.filter { it.cuentaId == cuentaId && it.moneda == moneda && (tipo == null || it.tipo == tipo) }.drop(desde).take(limite)
+    override suspend fun contar(cuentaId: Long, moneda: String, tipo: Movimiento.Tipo?) =
+        movimientos(cuentaId, moneda, tipo, m.size, 0).size
     override suspend fun movimiento(id: Long) = m.firstOrNull { it.id == id }
-    override suspend fun totales() = m.groupBy { it.cuentaId to it.tipo }
-        .map { (k, v) -> Movimiento(k.first, k.second, Dinero(v.sumOf { it.monto.centimos })) }
+    override suspend fun totales() = m.groupBy { Triple(it.cuentaId, it.moneda, it.tipo) }
+        .map { (k, v) -> Movimiento(k.first, k.third, Dinero(v.sumOf { it.monto.centimos }), moneda = k.second) }
     override suspend fun guardar(cuenta: Cuenta) { c.removeAll { it.id == cuenta.id }; c.add(cuenta) }
     override suspend fun borrar(cuenta: Cuenta) { c.removeAll { it.id == cuenta.id } }
     override suspend fun guardar(movimiento: Movimiento) {
@@ -27,8 +28,8 @@ private class Memoria : Repositorio {
 }
 
 class CasosTest {
-    private fun dep(c: Long) = Movimiento(1, Movimiento.Tipo.DEPOSITO, Dinero(c))
-    private fun ret(c: Long) = Movimiento(1, Movimiento.Tipo.RETIRO, Dinero(c))
+    private fun dep(c: Long) = Movimiento(1, Movimiento.Tipo.DEPOSITO, Dinero(c), moneda = "USD")
+    private fun ret(c: Long) = Movimiento(1, Movimiento.Tipo.RETIRO, Dinero(c), moneda = "USD")
 
     @Test fun bloqueaRetiroMayorQueElSaldo() = runBlocking {
         val repo = Memoria()
@@ -54,27 +55,28 @@ class CasosTest {
     }
 
     @Test fun cuentaNecesitaDatos() = runBlocking {
-        assertFailsWith<IllegalArgumentException> { GuardarCuenta(Memoria())(Cuenta(0, " ", "usd")) }
+        assertFailsWith<IllegalArgumentException> { GuardarCuenta(Memoria())(Cuenta(0, " ", listOf("usd"))) }
         Unit
     }
 
     @Test fun paginas() = runBlocking {
         val repo = Memoria()
         repeat(13) { GuardarMovimiento(repo)(dep(100)) }
-        val ultima = VerHistorial(repo)(1, null, 9)
+        val ultima = VerHistorial(repo)(1, "USD", null, 9)
         assertEquals(3, ultima.numero)
         assertEquals(1, ultima.items.size)
     }
 
     @Test fun cuentaDeInicioPrimero() = runBlocking {
-        val repo = Memoria().apply { c.add(Cuenta(2, "Otra", "BS")) }
+        val repo = Memoria().apply { c.add(Cuenta(2, "Otra", listOf("BS"))) }
         var elegida = 0L
         val prefs = object : Preferencias {
             override fun cuentaInicio() = elegida
-            override fun elegirCuentaInicio(id: Long) { elegida = id }
+            override fun monedaInicio() = ""
+            override fun elegirInicio(cuentaId: Long, moneda: String) { elegida = cuentaId }
         }
         assertEquals(1L, VerCuentas(repo, prefs)().first().cuenta.id)
-        prefs.elegirCuentaInicio(2)
+        prefs.elegirInicio(2, "BS")
         assertEquals(2L, VerCuentas(repo, prefs)().first().cuenta.id)
     }
 
@@ -100,6 +102,16 @@ class CasosTest {
         entrar("1234")
         assertFailsWith<IllegalArgumentException> { CrearAcceso(acceso)("12", "12") }
         Unit
+    }
+
+    @Test fun monedasSeparadas() = runBlocking {
+        val repo = Memoria()
+        AgregarMoneda(repo)(repo.c.first(), "bs")
+        GuardarMovimiento(repo)(dep(1000))
+        assertFailsWith<IllegalArgumentException> { GuardarMovimiento(repo)(ret(100).copy(moneda = "BS")) }
+        assertFailsWith<IllegalArgumentException> { QuitarMoneda(repo)(repo.c.first(), "USD") }
+        QuitarMoneda(repo)(repo.c.first(), "BS")
+        assertEquals(listOf("USD"), repo.c.first().monedas)
     }
 
     @Test fun miles() {

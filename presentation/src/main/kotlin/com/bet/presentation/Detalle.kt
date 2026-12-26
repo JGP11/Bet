@@ -31,12 +31,18 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.time.LocalDate
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Detalle(vm: BetViewModel, r: ResumenCuenta, verTodos: () -> Unit) {
     var nuevo by remember { mutableStateOf<Movimiento.Tipo?>(null) }
-    Tarjeta(oscura = true) {
-        Text("Saldo · ${r.cuenta.moneda}")
-        Text(r.saldo.texto(), fontSize = 36.sp)
+    var lista by remember { mutableStateOf(false) }
+    var agregar by remember { mutableStateOf(false) }
+    val b = r.billeteras.firstOrNull { it.moneda == vm.monedaAbierta } ?: r.billeteras.firstOrNull() ?: return
+    if (b.moneda != vm.monedaAbierta) vm.monedaAbierta = b.moneda
+
+    Tarjeta(oscura = true, alTocar = { lista = true }) {
+        Text("${b.moneda}  ▾", fontSize = 15.sp)
+        Text(b.saldo.texto(), fontSize = 36.sp)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ nuevo = Movimiento.Tipo.DEPOSITO }, Modifier.weight(1f)) { Text("Depósito") }
@@ -46,7 +52,33 @@ fun Detalle(vm: BetViewModel, r: ResumenCuenta, verTodos: () -> Unit) {
         Text("Últimos movimientos")
         TextButton(verTodos) { Text("Ver todos") }
     }
-    if (r.ultimos.isEmpty()) Text("Aún no hay movimientos.")
-    r.ultimos.forEach { m -> key(m.id) { Linea(vm, m) } }
-    nuevo?.let { t -> EditorMovimiento(vm, Movimiento(r.cuenta.id, t, Dinero(0), fecha = LocalDateTime.now())) { nuevo = null } }
+    if (b.ultimos.isEmpty()) Text("Aún no hay movimientos.")
+    b.ultimos.forEach { m -> key(m.id) { Linea(vm, m) } }
+    nuevo?.let { t ->
+        val base = Movimiento(r.cuenta.id, t, Dinero(0), fecha = LocalDateTime.now(), moneda = b.moneda)
+        EditorMovimiento(vm, base) { nuevo = null }
+    }
+    if (lista) ModalBottomSheet(onDismissRequest = { lista = false }) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                Text("Moneda", fontSize = 13.sp)
+                Text("En Inicio", fontSize = 13.sp)
+            }
+            r.billeteras.forEach { w ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton({ vm.monedaAbierta = w.moneda; lista = false }, Modifier.weight(1f)) {
+                        Text("${w.moneda} · ${w.saldo.texto()}", Modifier.fillMaxWidth(), fontSize = 17.sp)
+                    }
+                    RadioButton(w.enInicio, { vm.hacer { vm.casos.elegirInicio(r.cuenta.id, w.moneda) } })
+                }
+                HorizontalDivider()
+            }
+            TextButton({ lista = false; agregar = true }) { Text("+ Agregar moneda") }
+        }
+    }
+    if (agregar) Formulario("Agregar moneda", listOf("Moneda (USD, BS…)"), listOf(""), false, { agregar = false }) { v ->
+        vm.hacer({ agregar = false; vm.monedaAbierta = v[0].trim().uppercase().take(5) }) {
+            vm.casos.agregarMoneda(r.cuenta, v[0])
+        }
+    }
 }

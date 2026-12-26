@@ -44,7 +44,7 @@ data class Boleto(
     val pagoReal: Dinero? = null,
     val eliminado: Boolean = false,
     val editado: Boolean = false,
-    val casaId: Long? = null,
+    val moneda: String = "",
     val creado: LocalDateTime? = null,
     val nota: String = "",
 )
@@ -56,6 +56,7 @@ data class Movimiento(
     val id: Long = 0,
     val fecha: LocalDateTime? = null,
     val nota: String = "",
+    val moneda: String = "",
 ) {
     enum class Tipo { DEPOSITO, RETIRO }
 }

@@ -17,7 +17,6 @@ private fun titulo(l: Lista) = when (l) {
     Lista.PARTICIPANTE -> "Equipos y participantes"
     Lista.JUGADOR -> "Jugadores"
     Lista.MERCADO -> "Mercados"
-    Lista.CASA -> "Casas"
 }
 
 private fun detalle(f: Ficha): String {
@@ -38,16 +37,12 @@ fun tituloCatalogo(vm: BetViewModel): String = vm.listaAbierta?.let { titulo(it)
 fun Catalogo(vm: BetViewModel) {
     val lista = vm.listaAbierta
     when {
-        lista != null -> Nombres(vm, lista, if (lista == Lista.CASA) 0 else vm.deporteAbierto)
+        lista != null -> Nombres(vm, lista, vm.deporteAbierto)
         vm.deporteAbierto != 0L -> listOf(Lista.COMPETICION, Lista.PARTICIPANTE, Lista.JUGADOR, Lista.MERCADO).forEach { l ->
             val cuantos = vm.fichas.count { it.lista == l && it.deporteId == vm.deporteAbierto }
             Opcion(IconoCatalogo, titulo(l), "$cuantos") { vm.listaAbierta = l }
         }
-        else -> {
-            Opcion(IconoCatalogo, "Casas", "${vm.fichas.count { it.lista == Lista.CASA }}") { vm.listaAbierta = Lista.CASA }
-            Text("Deportes")
-            Nombres(vm, Lista.DEPORTE, 0)
-        }
+        else -> Nombres(vm, Lista.DEPORTE, 0)
     }
 }
 

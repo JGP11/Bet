@@ -34,6 +34,8 @@ class Casos(private val repo: Repositorio, private val acceso: Acceso, private v
     val verCuentas = VerCuentas(repo, prefs)
     val verHistorial = VerHistorial(repo)
     val guardarCuenta = GuardarCuenta(repo)
+    val agregarMoneda = AgregarMoneda(repo)
+    val quitarMoneda = QuitarMoneda(repo)
     val borrarCuenta = BorrarCuenta(repo)
     val guardarMovimiento = GuardarMovimiento(repo)
     val borrarMovimiento = BorrarMovimiento(repo)
@@ -42,7 +44,7 @@ class Casos(private val repo: Repositorio, private val acceso: Acceso, private v
     val validarCodigo = ValidarCodigo(acceso)
 
     fun hayPin() = acceso.hayPin()
-    fun elegirCuentaInicio(id: Long) = prefs.elegirCuentaInicio(id)
+    fun elegirInicio(cuentaId: Long, moneda: String) = prefs.elegirInicio(cuentaId, moneda)
     fun diasSinRespaldo() = acceso.diasSinRespaldo()
     suspend fun exportar() = repo.exportar()
     fun respaldoGuardado() = acceso.respaldado()

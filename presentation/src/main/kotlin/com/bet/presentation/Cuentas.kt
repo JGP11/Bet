@@ -1,6 +1,7 @@
 package com.bet.presentation
 
 import android.net.Uri
+import androidx.compose.foundation.border
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,11 +36,11 @@ import java.time.LocalDate
 @Composable
 fun Cuentas(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
     var nueva by remember { mutableStateOf(false) }
-    vm.cuentas.take(3).forEach { r -> FilaCuenta(vm, r, abrir) }
+    vm.cuentas.take(3).forEach { r -> FilaCuenta(r, abrir) }
     if (vm.cuentas.size > 3) TextButton(verTodas, Modifier.fillMaxWidth()) { Text("Ver todas (${vm.cuentas.size})") }
     Button({ nueva = true }, Modifier.fillMaxWidth()) { Text("Nueva cuenta") }
-    if (nueva) Formulario("Nueva cuenta", listOf("Nombre", "Moneda (USD, VES…)"), listOf("", ""), false, { nueva = false }) { v ->
-        vm.hacer({ nueva = false }) { vm.casos.guardarCuenta(Cuenta(0, v[0], v[1])) }
+    if (nueva) Formulario("Nueva cuenta", listOf("Casa", "Moneda (USD, BS…)"), listOf("", ""), false, { nueva = false }) { v ->
+        vm.hacer({ nueva = false }) { vm.casos.guardarCuenta(Cuenta(0, v[0], listOf(v[1]))) }
     }
 }
 
@@ -47,22 +48,14 @@ fun Cuentas(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
 fun TodasCuentas(vm: BetViewModel, abrir: (Long) -> Unit) {
     var pagina by rememberSaveable { mutableStateOf(1) }
     val p = paginar(vm.cuentas, pagina, 5)
-    p.items.forEach { r -> FilaCuenta(vm, r, abrir) }
+    p.items.forEach { r -> FilaCuenta(r, abrir) }
     Paginador(p.numero, p.total) { pagina = it }
 }
 
 @Composable
-private fun FilaCuenta(vm: BetViewModel, r: ResumenCuenta, abrir: (Long) -> Unit) = Tarjeta(alTocar = { abrir(r.cuenta.id) }) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(r.cuenta.nombre, fontSize = 17.sp)
-            Text("${r.saldo.texto()} ${r.cuenta.moneda}", fontSize = 13.sp)
-        }
-        IconButton({ vm.hacer { vm.casos.elegirCuentaInicio(r.cuenta.id) } }) {
-            Icon(
-                if (r.enInicio) IconoEstrella else IconoEstrellaVacia,
-                if (r.enInicio) "Se muestra en Inicio" else "Mostrar en Inicio",
-            )
-        }
+private fun FilaCuenta(r: ResumenCuenta, abrir: (Long) -> Unit) {
+    val borde = if (r.enInicio) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(20.dp)) else Modifier
+    Box(borde) {
+        Opcion(IconoCuentas, r.cuenta.nombre, r.cuenta.monedas.joinToString(" · ")) { abrir(r.cuenta.id) }
     }
 }

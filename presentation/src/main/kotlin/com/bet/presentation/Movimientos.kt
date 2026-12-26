@@ -86,13 +86,9 @@ fun EditorMovimiento(vm: BetViewModel, base: Movimiento, cerrar: () -> Unit) {
                 }
                 OutlinedTextField(monto, { monto = it }, label = { Text("Monto") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                val hoy = LocalDate.now()
-                fun poner(dia: LocalDate) { fecha = LocalDateTime.of(dia, fecha.toLocalTime()) }
-                Text("Fecha: ${fecha.format(formatoDia)}")
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(fecha.toLocalDate() == hoy, { poner(hoy) }, { Text("Hoy") })
-                    FilterChip(fecha.toLocalDate() == hoy.minusDays(1), { poner(hoy.minusDays(1)) }, { Text("Ayer") })
-                    FilterChip(fecha.toLocalDate() < hoy.minusDays(1), { calendario = true }, { Text("Otra") })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), fontSize = 17.sp)
+                    IconButton({ calendario = true }) { Icon(IconoCalendario, "Abrir calendario") }
                 }
                 OutlinedTextField(nota, { nota = it.take(100) }, label = { Text("Nota (opcional)") }, singleLine = true)
             }

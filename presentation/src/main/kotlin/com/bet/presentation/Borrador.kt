@@ -1,0 +1,100 @@
+package com.bet.presentation
+
+import androidx.compose.runtime.*
+import com.bet.domain.*
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.LocalDate
+
+fun decimal(texto: String) = texto.trim().replace(',', '.').toBigDecimalOrNull()
+
+/** Lo que se está escribiendo. Vive en el ViewModel para no perderse al cambiar de pestaña. */
+class Borrador {
+    var fecha by mutableStateOf(LocalDate.now())
+    var deporte by mutableStateOf(0L)
+    var competicion by mutableStateOf(0L)
+    var local by mutableStateOf(0L)
+    var visitante by mutableStateOf(0L)
+    var evento by mutableStateOf("")
+    var mercado by mutableStateOf(0L)
+    var jugador by mutableStateOf(0L)
+    var linea by mutableStateOf("")
+    var cuota by mutableStateOf("")
+    var enVivo by mutableStateOf(false)
+    var opcion by mutableStateOf(0)
+    var participante by mutableStateOf(0L)
+    var rival by mutableStateOf(0L)
+    var orden by mutableStateOf(listOf<Long>())
+    var agregadas by mutableStateOf(listOf<SeleccionNueva>())
+
+    var cuenta by mutableStateOf(0L)
+    var moneda by mutableStateOf("")
+    var monto by mutableStateOf("")
+    var cuotaTotal by mutableStateOf("")
+    var gratis by mutableStateOf(false)
+    var nota by mutableStateOf("")
+
+    fun elegirDeporte(id: Long) {
+        deporte = id; competicion = 0; local = 0; visitante = 0; mercado = 0; jugador = 0
+        participante = 0; rival = 0; orden = emptyList(); opcion = 0
+    }
+
+    /** null si todavía falta algo de la selección. */
+    fun seleccion(fichas: List<Ficha>): SeleccionNueva? {
+        val tipo = fichas.firstOrNull { it.id == deporte }?.tipoEvento ?: return null
+        val m = fichas.firstOrNull { it.id == mercado } ?: return null
+        if (competicion == 0L) return null
+        val duelo = tipo == TipoEvento.ENFRENTAMIENTO
+        if (duelo && (local == 0L || visitante == 0L)) return null
+        if (!duelo && evento.isBlank()) return null
+        val objetivo = when {
+            m.esDeJugador -> if (jugador == 0L) return null else Objetivo.Jugador(jugador)
+            duelo -> listOf(Objetivo.Local, Objetivo.Visitante, Objetivo.Evento)[opcion.coerceIn(0, 2)]
+            opcion == 0 -> if (participante == 0L) return null else Objetivo.Participante(participante)
+            opcion == 1 -> if (participante == 0L || rival == 0L || participante == rival) return null
+                else Objetivo.Duelo(participante, rival)
+            opcion == 2 -> if (orden.size < 2) return null else Objetivo.EnOrden(orden)
+            else -> Objetivo.Evento
+        }
+        return SeleccionNueva(
+            fecha, deporte, competicion, local.takeIf { duelo }, visitante.takeIf { duelo }, evento.takeIf { !duelo },
+            Mercado(m.id, m.usaLinea, m.esDeJugador), objetivo, decimal(linea).takeIf { m.usaLinea },
+            decimal(cuota), enVivo,
+        )
+    }
+
+    /** Deja deporte, competición y fecha para la siguiente. */
+    fun limpiarSeleccion() {
+        local = 0; visitante = 0; evento = ""; mercado = 0; jugador = 0; linea = ""; cuota = ""
+        enVivo = false; opcion = 0; participante = 0; rival = 0; orden = emptyList()
+    }
+
+    fun agregar(s: SeleccionNueva) { agregadas = agregadas + s; limpiarSeleccion() }
+
+    fun editar(i: Int) {
+        val s = agregadas[i]
+        agregadas = agregadas.filterIndexed { j, _ -> j != i }
+        fecha = s.fecha; deporte = s.deporteId; competicion = s.competicionId
+        local = s.localId ?: 0; visitante = s.visitanteId ?: 0; evento = s.nombreEvento.orEmpty()
+        mercado = s.mercado.id; linea = s.linea?.toPlainString().orEmpty()
+        cuota = s.cuota?.toPlainString().orEmpty(); enVivo = s.enVivo
+        jugador = 0; participante = 0; rival = 0; orden = emptyList(); opcion = 0
+        when (val o = s.objetivo) {
+            Objetivo.Local -> opcion = 0
+            Objetivo.Visitante -> opcion = 1
+            Objetivo.Evento -> opcion = if (s.localId != null) 2 else 3
+            is Objetivo.Jugador -> jugador = o.id
+            is Objetivo.Participante -> participante = o.id
+            is Objetivo.Duelo -> { opcion = 1; participante = o.aFavor; rival = o.contra }
+            is Objetivo.EnOrden -> { opcion = 2; orden = o.participantes }
+        }
+    }
+
+    /** Producto de las cuotas; en el mismo partido la da la casa y hay que escribirla. */
+    fun cuotaSugerida(todas: List<SeleccionNueva>): BigDecimal? {
+        if (todas.isEmpty() || todas.any { it.cuota == null }) return null
+        val partidos = todas.map { listOf(it.competicionId, it.fecha, it.localId, it.visitanteId, it.nombreEvento) }
+        if (partidos.distinct().size < todas.size) return null
+        return todas.fold(BigDecimal.ONE) { a, s -> a * s.cuota!! }.setScale(2, RoundingMode.HALF_UP)
+    }
+}

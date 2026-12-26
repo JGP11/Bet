@@ -14,6 +14,9 @@ interface Repositorio {
     suspend fun borrar(cuenta: Cuenta)
     suspend fun guardar(movimiento: Movimiento)
     suspend fun borrar(movimiento: Movimiento)
+    suspend fun boletos(): List<Boleto>
+    suspend fun eventos(): List<Evento>
+    suspend fun guardarApuesta(boleto: Boleto, eventosNuevos: List<Evento>)
     suspend fun exportar(): String
     suspend fun importar(texto: String)
 }

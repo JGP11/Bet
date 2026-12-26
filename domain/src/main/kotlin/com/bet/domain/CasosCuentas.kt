@@ -19,12 +19,13 @@ class VerCuentas(private val repo: Repositorio, private val prefs: Preferencias)
     suspend operator fun invoke(): List<ResumenCuenta> {
         val cuentas = repo.cuentas()
         val totales = repo.totales()
+        val boletos = repo.boletos()
         val inicio = cuentas.firstOrNull { it.id == prefs.cuentaInicio() } ?: cuentas.minByOrNull { it.id }
         val moneda = prefs.monedaInicio().takeIf { inicio != null && it in inicio.monedas }
             ?: inicio?.monedas?.firstOrNull()
         return cuentas.sortedBy { it.id != inicio?.id }.map { c ->
             val billeteras = c.monedas.map { m ->
-                Billetera(m, saldo(c.id, totales, emptyList(), m), repo.movimientos(c.id, m, null, 3, 0),
+                Billetera(m, saldo(c.id, totales, boletos, m), repo.movimientos(c.id, m, null, 3, 0),
                     c.id == inicio?.id && m == moneda)
             }
             ResumenCuenta(c, billeteras, c.id == inicio?.id)
@@ -63,14 +64,17 @@ class AgregarMoneda(private val repo: Repositorio) {
 class QuitarMoneda(private val repo: Repositorio) {
     suspend operator fun invoke(cuenta: Cuenta, moneda: String) {
         require(cuenta.monedas.size > 1) { "La cuenta necesita al menos una moneda" }
-        require(repo.totales().none { it.cuentaId == cuenta.id && it.moneda == moneda }) { "La moneda tiene movimientos" }
+        require(repo.totales().none { it.cuentaId == cuenta.id && it.moneda == moneda } &&
+            repo.boletos().none { it.cuentaId == cuenta.id && it.moneda == moneda }) { "La moneda tiene movimientos o apuestas" }
         repo.guardar(cuenta.copy(monedas = cuenta.monedas - moneda))
     }
 }
 
 class BorrarCuenta(private val repo: Repositorio) {
     suspend operator fun invoke(cuenta: Cuenta) {
-        require(repo.totales().none { it.cuentaId == cuenta.id }) { "La cuenta tiene movimientos" }
+        require(repo.totales().none { it.cuentaId == cuenta.id } && repo.boletos().none { it.cuentaId == cuenta.id }) {
+            "La cuenta tiene movimientos o apuestas"
+        }
         repo.borrar(cuenta)
     }
 }
@@ -84,7 +88,7 @@ class GuardarMovimiento(private val repo: Repositorio) {
             it.copy(tipo = if (it.tipo == Movimiento.Tipo.DEPOSITO) Movimiento.Tipo.RETIRO else Movimiento.Tipo.DEPOSITO)
         }
         val despues = saldo(movimiento.cuentaId, repo.totales() + listOfNotNull(anulado) + movimiento,
-            emptyList(), movimiento.moneda)
+            repo.boletos(), movimiento.moneda)
         val retiroNuevo = movimiento.id == 0L && movimiento.tipo == Movimiento.Tipo.RETIRO
         require(!retiroNuevo || despues.centimos >= 0) { "No puedes retirar más que el saldo" }
         repo.guardar(movimiento.copy(nota = movimiento.nota.trim()))
@@ -95,6 +99,6 @@ class GuardarMovimiento(private val repo: Repositorio) {
 class BorrarMovimiento(private val repo: Repositorio) {
     suspend operator fun invoke(movimiento: Movimiento): Boolean {
         repo.borrar(movimiento)
-        return saldo(movimiento.cuentaId, repo.totales(), emptyList(), movimiento.moneda).centimos < 0
+        return saldo(movimiento.cuentaId, repo.totales(), repo.boletos(), movimiento.moneda).centimos < 0
     }
 }

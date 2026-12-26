@@ -1,7 +1,7 @@
 package com.bet.domain
 
 import java.text.Normalizer
-import java.time.LocalDateTime
+import java.time.LocalDate
 
 enum class TipoEvento { ENFRENTAMIENTO, VARIOS_PARTICIPANTES }
 enum class Lista { DEPORTE, COMPETICION, PARTICIPANTE, JUGADOR, MERCADO }
@@ -25,21 +25,23 @@ data class Ficha(
 interface CatalogoRepositorio {
     suspend fun fichas(): List<Ficha>
     /** Todo o nada. */
-    suspend fun aplicar(guardar: List<Ficha>, borrar: List<Long> = emptyList())
+    suspend fun aplicar(guardar: List<Ficha>, borrar: List<Long> = emptyList(), reemplazos: Map<Long, Long> = emptyMap())
+    /** Fichas que aparecen en alguna apuesta. */
+    suspend fun usadas(): Set<Long>
 }
 
 /** En un enfrentamiento hay local y visitante; en los demás, nombre del evento. */
 data class Evento(
     val id: Long,
     val competicionId: Long,
-    val fecha: LocalDateTime,
+    val fecha: LocalDate,
     val nombre: String? = null,
     val localId: Long? = null,
     val visitanteId: Long? = null,
 )
 
 /** Fecha que manda en las consultas: la del último evento. */
-fun Boleto.fechaPeriodo(eventos: Map<Long, Evento>): LocalDateTime =
+fun Boleto.fechaPeriodo(eventos: Map<Long, Evento>): LocalDate =
     selecciones.maxOf { eventos.getValue(it.eventoId).fecha }
 
 /** Para comparar nombres sin mayúsculas, acentos ni espacios de más. */

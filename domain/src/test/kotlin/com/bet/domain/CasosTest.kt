@@ -3,7 +3,7 @@ package com.bet.domain
 import kotlin.test.*
 import kotlinx.coroutines.runBlocking
 
-private class Memoria : Repositorio {
+internal class Memoria : Repositorio {
     val c = mutableListOf(Cuenta(1, "Principal", listOf("USD")))
     val m = mutableListOf<Movimiento>()
     private var id = 0L
@@ -23,6 +23,13 @@ private class Memoria : Repositorio {
         m.removeAll { it.id == nuevo.id }; m.add(nuevo)
     }
     override suspend fun borrar(movimiento: Movimiento) { m.removeAll { it.id == movimiento.id } }
+    val b = mutableListOf<Boleto>()
+    val e = mutableListOf<Evento>()
+    override suspend fun boletos() = b.toList()
+    override suspend fun eventos() = e.toList()
+    override suspend fun guardarApuesta(boleto: Boleto, eventosNuevos: List<Evento>) {
+        b.removeAll { it.id == boleto.id }; b.add(boleto); e.addAll(eventosNuevos)
+    }
     override suspend fun exportar() = ""
     override suspend fun importar(texto: String) {}
 }

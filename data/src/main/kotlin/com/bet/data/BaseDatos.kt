@@ -27,8 +27,51 @@ data class FichaE(
 @Entity(tableName = "ficha_competicion", primaryKeys = ["fichaId", "competicionId"])
 data class FichaCompeticionE(val fichaId: Long, val competicionId: Long)
 
+@Entity(tableName = "evento")
+data class EventoE(
+    @PrimaryKey val id: Long, val competicionId: Long, val fecha: String,
+    val nombre: String, val localId: Long, val visitanteId: Long,
+)
+
+@Entity(tableName = "boleto")
+data class BoletoE(
+    @PrimaryKey val id: Long, val cuentaId: Long, val moneda: String, val centimos: Long, val cuota: String,
+    val gratis: Boolean, val creado: String, val nota: String, val eliminado: Boolean,
+)
+
+/** En esta fase todas las selecciones están pendientes; la fase 4 guarda resultados. */
+@Entity(tableName = "seleccion", primaryKeys = ["boletoId", "id"])
+data class SeleccionE(
+    val boletoId: Long, val id: Long, val eventoId: Long, val mercadoId: Long,
+    val usaLinea: Boolean, val esDeJugador: Boolean, val objetivo: String, val ids: String,
+    val cuota: String, val linea: String, val enVivo: Boolean,
+)
+
 @Dao
 interface BetDao {
+    @Query("SELECT * FROM evento") suspend fun eventos(): List<EventoE>
+    @Query("SELECT * FROM boleto") suspend fun boletos(): List<BoletoE>
+    @Query("SELECT * FROM seleccion ORDER BY id") suspend fun selecciones(): List<SeleccionE>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun poner(e: EventoE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun poner(b: BoletoE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun poner(s: SeleccionE)
+    @Query("DELETE FROM evento") suspend fun vaciarEventos()
+    @Query("DELETE FROM boleto") suspend fun vaciarBoletos()
+    @Query("DELETE FROM seleccion") suspend fun vaciarSelecciones()
+
+    @Transaction
+    suspend fun guardarApuesta(boleto: BoletoE, selecciones: List<SeleccionE>, eventos: List<EventoE>) {
+        eventos.forEach { poner(it) }
+        poner(boleto)
+        selecciones.forEach { poner(it) }
+    }
+
+    @Transaction
+    suspend fun reemplazarApuestas(e: List<EventoE>, b: List<BoletoE>, s: List<SeleccionE>) {
+        vaciarEventos(); vaciarBoletos(); vaciarSelecciones()
+        e.forEach { poner(it) }; b.forEach { poner(it) }; s.forEach { poner(it) }
+    }
+
     @Query("SELECT * FROM ficha") suspend fun fichas(): List<FichaE>
     @Query("SELECT * FROM ficha_competicion") suspend fun vinculos(): List<FichaCompeticionE>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun poner(f: FichaE): Long
@@ -101,7 +144,7 @@ interface BetDao {
     }
 }
 
-@Database(entities = [MonedaE::class, CuentaE::class, MovimientoE::class, FichaE::class, FichaCompeticionE::class], version = 4, exportSchema = false)
+@Database(entities = [EventoE::class, BoletoE::class, SeleccionE::class, MonedaE::class, CuentaE::class, MovimientoE::class, FichaE::class, FichaCompeticionE::class], version = 5, exportSchema = false)
 abstract class BetDb : RoomDatabase() {
     abstract fun dao(): BetDao
 }

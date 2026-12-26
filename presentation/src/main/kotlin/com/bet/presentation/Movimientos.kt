@@ -88,7 +88,9 @@ fun EditorMovimiento(vm: BetViewModel, base: Movimiento, cerrar: () -> Unit) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), fontSize = 17.sp)
-                    IconButton({ calendario = true }) { Icon(IconoCalendario, "Abrir calendario") }
+                    Box(Modifier.clickable { calendario = true }.padding(start = SEPARACION, top = 8.dp, bottom = 8.dp, end = 12.dp)) {
+                        Icon(IconoCalendario, "Abrir calendario")
+                    }
                 }
                 OutlinedTextField(nota, { nota = it.take(100) }, label = { Text("Nota (opcional)") }, singleLine = true)
             }
@@ -112,7 +114,7 @@ fun EditorMovimiento(vm: BetViewModel, base: Movimiento, cerrar: () -> Unit) {
 
 /** Calendario compacto: un mes, celdas pequeñas. */
 @Composable
-private fun Calendario(actual: LocalDate, cerrar: () -> Unit, elegir: (LocalDate) -> Unit) {
+fun Calendario(actual: LocalDate, cerrar: () -> Unit, elegir: (LocalDate) -> Unit) {
     var mes by remember { mutableStateOf(YearMonth.from(actual)) }
     AlertDialog(
         onDismissRequest = cerrar,

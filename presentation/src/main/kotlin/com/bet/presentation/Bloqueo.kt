@@ -88,7 +88,7 @@ fun Bloqueo(vm: BetViewModel) {
         Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Image(LogoBet, null, Modifier.size(34.dp, 22.dp))
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(3.dp))
                 Text("BET", fontSize = 20.sp, letterSpacing = 3.sp)
             }
             Column(

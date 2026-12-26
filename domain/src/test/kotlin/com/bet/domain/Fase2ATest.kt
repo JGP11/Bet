@@ -1,7 +1,6 @@
 package com.bet.domain
 
 import java.math.BigDecimal
-import java.time.LocalDateTime
 import kotlin.test.*
 
 class Fase2ATest {
@@ -52,7 +51,7 @@ class Fase2ATest {
     }
 
     @Test fun fechaDelUltimoEvento() {
-        val d = LocalDateTime.of(2026, 12, 27, 16, 0)
+        val d = java.time.LocalDate.of(2026, 12, 27)
         val eventos = mapOf(1L to Evento(1, 1, d), 2L to Evento(2, 1, d.plusDays(5)))
         val b = boleto.copy(selecciones = listOf(sel, sel.copy(id = 2, eventoId = 2)))
         assertEquals(d.plusDays(5), b.fechaPeriodo(eventos))

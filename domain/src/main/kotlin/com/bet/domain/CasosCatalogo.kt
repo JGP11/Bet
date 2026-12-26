@@ -20,6 +20,12 @@ class GuardarFicha(private val repo: CatalogoRepositorio) {
                 normalizar(it.nombre) == normalizar(limpia.nombre)
         }
         require(!repetida) { "Ya existe ese nombre" }
+        val antes = repo.fichas().firstOrNull { it.id == limpia.id }
+        if (antes != null && limpia.id in repo.usadas()) {
+            require(antes.esDeJugador == limpia.esDeJugador && antes.usaLinea == limpia.usaLinea) {
+                "El mercado ya tiene apuestas: no se cambian sus opciones"
+            }
+        }
         repo.aplicar(listOf(limpia))
     }
 }
@@ -29,6 +35,7 @@ class EliminarFicha(private val repo: CatalogoRepositorio) {
         val todas = repo.fichas()
         require(todas.none { it.deporteId == ficha.id }) { "El deporte tiene datos" }
         require(todas.none { ficha.id in it.competiciones }) { "La competición tiene participantes" }
+        require(ficha.id !in repo.usadas()) { "Está en una apuesta: puedes ocultarlo" }
         repo.aplicar(emptyList(), listOf(ficha.id))
     }
 }
@@ -42,11 +49,13 @@ class UnirFichas(private val repo: CatalogoRepositorio) {
         require(origen.tipoEvento == destino.tipoEvento) { "Los deportes son de distinto tipo" }
         var actuales = repo.fichas().associateBy { it.id }
         val borradas = mutableListOf<Long>()
+        val reemplazos = mutableMapOf<Long, Long>()
         fun unir(de: Long, a: Long) {
             val o = actuales.getValue(de)
             val d = actuales.getValue(a)
             actuales = actuales - de + (a to d.copy(competiciones = d.competiciones + o.competiciones))
             borradas += de
+            reemplazos[de] = a
             actuales = actuales.mapValues { (_, f) ->
                 if (de in f.competiciones) f.copy(competiciones = f.competiciones - de + a) else f
             }
@@ -61,7 +70,7 @@ class UnirFichas(private val repo: CatalogoRepositorio) {
             }
         }
         unir(origen.id, destino.id)
-        repo.aplicar(actuales.values.toList(), borradas)
+        repo.aplicar(actuales.values.toList(), borradas, reemplazos)
     }
 }
 

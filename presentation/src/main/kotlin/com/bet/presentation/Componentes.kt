@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.sp
 import com.bet.domain.*
 import java.time.LocalDate
 
+/** La misma distancia entre un icono y su texto en toda la app. */
+val SEPARACION = 4.dp
+
 @Composable
 fun Tarjeta(oscura: Boolean = false, alTocar: (() -> Unit)? = null, contenido: @Composable ColumnScope.() -> Unit) = Card(
     Modifier.fillMaxWidth().then(if (alTocar != null) Modifier.clickable(onClick = alTocar) else Modifier),
@@ -36,7 +39,7 @@ fun Tarjeta(oscura: Boolean = false, alTocar: (() -> Unit)? = null, contenido: @
 
 @Composable
 fun Opcion(icono: ImageVector, titulo: String, detalle: String, alTocar: () -> Unit) = Tarjeta(alTocar = alTocar) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SEPARACION)) {
         Icon(icono, null)
         Column(Modifier.weight(1f)) {
             Text(titulo, fontSize = 17.sp)

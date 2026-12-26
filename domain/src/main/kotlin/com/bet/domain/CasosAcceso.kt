@@ -32,6 +32,9 @@ class ValidarCodigo(private val acceso: Acceso) {
 class Casos(private val repo: Repositorio, private val acceso: Acceso, private val prefs: Preferencias, fichas: CatalogoRepositorio) {
     val catalogo = CasosCatalogo(fichas)
     val verCuentas = VerCuentas(repo, prefs)
+    val registrarApuesta = RegistrarApuesta(repo)
+    val borrarApuesta = BorrarApuesta(repo)
+    val verApuestas = VerApuestas(repo)
     val verHistorial = VerHistorial(repo)
     val guardarCuenta = GuardarCuenta(repo)
     val agregarMoneda = AgregarMoneda(repo)

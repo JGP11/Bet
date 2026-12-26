@@ -7,7 +7,8 @@ private class Fichas : CatalogoRepositorio {
     val datos = mutableMapOf<Long, Ficha>()
     private var siguiente = 100L
     override suspend fun fichas() = datos.values.toList()
-    override suspend fun aplicar(guardar: List<Ficha>, borrar: List<Long>) {
+    override suspend fun usadas() = emptySet<Long>()
+    override suspend fun aplicar(guardar: List<Ficha>, borrar: List<Long>, reemplazos: Map<Long, Long>) {
         borrar.forEach { datos.remove(it) }
         guardar.forEach { val id = if (it.id == 0L) ++siguiente else it.id; datos[id] = it.copy(id = id) }
     }

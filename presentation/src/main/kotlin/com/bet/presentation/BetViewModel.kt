@@ -29,6 +29,9 @@ class BetViewModel(val casos: Casos) : ViewModel() {
         else -> false
     }
 
+    var apuestas by mutableStateOf(Apuestas(emptyList(), emptyMap())); private set
+    var formulario by mutableStateOf(Borrador())
+
     init { hacer {} }
 
     fun abrirCuenta(id: Long) {
@@ -52,6 +55,7 @@ class BetViewModel(val casos: Casos) : ViewModel() {
                 accion()
                 cuentas = casos.verCuentas()
                 fichas = casos.catalogo.ver()
+                apuestas = casos.verApuestas()
                 if (cuentaHistorial != 0L) historial = casos.verHistorial(cuentaHistorial, monedaAbierta, filtro, pagina)
                 dias = casos.diasSinRespaldo()
                 alTerminar()

@@ -1,0 +1,255 @@
+package com.bet.presentation
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bet.domain.*
+import java.time.format.DateTimeFormatter
+
+private val dia = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
+fun textoSeleccion(s: Objetivo, mercado: Long, linea: java.math.BigDecimal?, local: Long?, visitante: Long?, fichas: List<Ficha>): String {
+    fun n(id: Long?) = fichas.firstOrNull { it.id == id }?.nombre.orEmpty()
+    val m = listOfNotNull(n(mercado), linea?.toPlainString()).joinToString(" ")
+    return when (s) {
+        Objetivo.Local -> "${n(local)} + $m"
+        Objetivo.Visitante -> "${n(visitante)} + $m"
+        Objetivo.Evento -> m
+        is Objetivo.Jugador -> "${n(s.id)} + $m"
+        is Objetivo.Participante -> "${n(s.id)} + $m"
+        is Objetivo.Duelo -> "${n(s.aFavor)} sobre ${n(s.contra)} + $m"
+        is Objetivo.EnOrden -> "${s.participantes.joinToString(", ") { n(it) }} + $m"
+    }
+}
+
+@Composable
+private fun Campo(etiqueta: String, valor: String, numero: Boolean = true, cambiar: (String) -> Unit) = OutlinedTextField(
+    valor, cambiar, Modifier.fillMaxWidth(), label = { Text(etiqueta) }, singleLine = true,
+    keyboardOptions = KeyboardOptions(keyboardType = if (numero) KeyboardType.Decimal else KeyboardType.Text),
+)
+
+@Composable
+private fun Opciones(textos: List<String>, elegida: Int, elegir: (Int) -> Unit) = Column {
+    textos.forEachIndexed { i, t ->
+        Row(Modifier.fillMaxWidth().clickable { elegir(i) }, verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(i == elegida, { elegir(i) })
+            Text(t)
+        }
+    }
+}
+
+@Composable
+fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
+    val f = vm.formulario
+    val fichas = vm.fichas
+    var calendario by remember { mutableStateOf(false) }
+    var mercadoNuevo by remember { mutableStateOf<String?>(null) }
+    var deporteNuevo by remember { mutableStateOf<String?>(null) }
+
+    fun de(lista: Lista, filtro: (Ficha) -> Boolean = { true }) = fichas
+        .filter { it.lista == lista && !it.oculto && filtro(it) }.map { Elemento(it.id, it.nombre) }
+    fun crear(ficha: Ficha, listo: (Long) -> Unit) = vm.hacer {
+        val igual = vm.casos.catalogo.ver().firstOrNull {
+            it.lista == ficha.lista && it.deporteId == ficha.deporteId && normalizar(it.nombre) == normalizar(ficha.nombre)
+        }
+        // Si ya existe en el deporte, solo se le suma la competición.
+        if (igual == null) vm.casos.catalogo.guardar(ficha)
+        else vm.casos.catalogo.guardar(igual.copy(competiciones = igual.competiciones + ficha.competiciones, oculto = false))
+        listo(vm.casos.catalogo.ver().first {
+            it.lista == ficha.lista && it.deporteId == ficha.deporteId && normalizar(it.nombre) == normalizar(ficha.nombre)
+        }.id)
+    }
+
+    val deporte = fichas.firstOrNull { it.id == f.deporte }
+    val duelo = deporte?.tipoEvento == TipoEvento.ENFRENTAMIENTO
+    val mercado = fichas.firstOrNull { it.id == f.mercado }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(f.fecha.format(dia), fontSize = 17.sp)
+        Box(Modifier.clickable { calendario = true }.padding(start = SEPARACION, top = 8.dp, bottom = 8.dp, end = 12.dp)) {
+            Icon(IconoCalendario, "Abrir calendario")
+        }
+    }
+    if (calendario) Calendario(f.fecha, { calendario = false }) { f.fecha = it; calendario = false }
+
+    Selector("Deporte", de(Lista.DEPORTE), f.deporte, { f.elegirDeporte(it) }) { deporteNuevo = it }
+    if (deporte != null) {
+        Selector("Competición", de(Lista.COMPETICION) { it.deporteId == f.deporte }, f.competicion,
+            { f.competicion = it; f.local = 0; f.visitante = 0 }) { n ->
+            crear(Ficha(0, Lista.COMPETICION, n, f.deporte)) { f.competicion = it }
+        }
+        if (duelo && f.competicion != 0L) {
+            val equipos = de(Lista.PARTICIPANTE) { it.deporteId == f.deporte && f.competicion in it.competiciones }
+            fun nuevo(n: String) = Ficha(0, Lista.PARTICIPANTE, n, f.deporte, competiciones = setOf(f.competicion))
+            Selector("Local", equipos.filter { it.id != f.visitante }, f.local, { f.local = it }) { n -> crear(nuevo(n)) { f.local = it } }
+            Selector("Visitante", equipos.filter { it.id != f.local }, f.visitante, { f.visitante = it }) { n ->
+                crear(nuevo(n)) { f.visitante = it }
+            }
+        }
+        if (!duelo) Campo("Evento (ej. Carrera 5)", f.evento, false) { f.evento = it }
+        Selector("Mercado", de(Lista.MERCADO) { it.deporteId == f.deporte }, f.mercado, { f.mercado = it; f.jugador = 0; f.linea = "" }) {
+            mercadoNuevo = it
+        }
+        if (mercado?.esDeJugador == true) {
+            // Primero los jugadores ya usados con estos equipos.
+            val equipos = setOf(f.local, f.visitante)
+            val usados = vm.apuestas.boletos.flatMap { it.selecciones }.filter {
+                val e = vm.apuestas.eventos[it.eventoId]
+                e?.localId in equipos || e?.visitanteId in equipos
+            }.mapNotNull { (it.objetivo as? Objetivo.Jugador)?.id }.toSet()
+            Selector("Jugador", de(Lista.JUGADOR) { it.deporteId == f.deporte }.sortedBy { it.id !in usados }, f.jugador,
+                { f.jugador = it }) { n -> crear(Ficha(0, Lista.JUGADOR, n, f.deporte)) { f.jugador = it } }
+        }
+        if (mercado?.usaLinea == true) Campo("Línea (+/-)", f.linea, false) { f.linea = it }
+        Campo("Cuota", f.cuota) { f.cuota = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!f.enVivo, { f.enVivo = false }, { Text("Previo") })
+            FilterChip(f.enVivo, { f.enVivo = true }, { Text("En vivo") })
+        }
+        // La selección va al final y sale de lo ya elegido.
+        if (mercado != null && !mercado.esDeJugador) {
+            Text("Selección", fontSize = 13.sp)
+            val m = listOfNotNull(mercado.nombre, f.linea.takeIf { mercado.usaLinea && it.isNotBlank() }).joinToString(" ")
+            fun n(id: Long, si: String) = fichas.firstOrNull { it.id == id }?.nombre ?: si
+            if (duelo) Opciones(listOf("${n(f.local, "Local")} + $m", "${n(f.visitante, "Visitante")} + $m", m), f.opcion) { f.opcion = it }
+            else {
+                Opciones(listOf("Participante + $m", "A sobre B", "Varios en orden", m), f.opcion) { f.opcion = it }
+                val todos = de(Lista.PARTICIPANTE) { it.deporteId == f.deporte }
+                fun nuevo(nombre: String) = Ficha(0, Lista.PARTICIPANTE, nombre, f.deporte, competiciones = setOf(f.competicion))
+                if (f.opcion == 0 || f.opcion == 1)
+                    Selector("Participante", todos, f.participante, { f.participante = it }) { x -> crear(nuevo(x)) { f.participante = it } }
+                if (f.opcion == 1)
+                    Selector("Contra", todos.filter { it.id != f.participante }, f.rival, { f.rival = it }) { x ->
+                        crear(nuevo(x)) { f.rival = it }
+                    }
+                if (f.opcion == 2) {
+                    f.orden.forEachIndexed { i, id -> Text("${i + 1}. ${n(id, "")}") }
+                    Selector("Añadir en orden", todos.filter { it.id !in f.orden }, 0, { f.orden = f.orden + it }) { x ->
+                        crear(nuevo(x)) { f.orden = f.orden + it }
+                    }
+                    if (f.orden.isNotEmpty()) TextButton({ f.orden = f.orden.dropLast(1) }) { Text("Quitar último") }
+                }
+            }
+        }
+        OutlinedButton({
+            val s = f.seleccion(fichas)
+            if (s == null) vm.aviso = "Faltan datos de la selección" else f.agregar(s)
+        }, Modifier.fillMaxWidth()) { Text("Agregar otra selección") }
+    }
+
+    f.agregadas.forEachIndexed { i, s ->
+        Tarjeta(alTocar = { f.editar(i) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${textoSeleccion(s.objetivo, s.mercado.id, s.linea, s.localId, s.visitanteId, fichas)}  ${s.cuota ?: ""}", Modifier.weight(1f))
+                TextButton({ f.agregadas = f.agregadas.filterIndexed { j, _ -> j != i } }) { Text("✕") }
+            }
+        }
+    }
+
+    Text("Boleto", fontSize = 20.sp)
+    Selector("Cuenta", vm.cuentas.map { Elemento(it.cuenta.id, it.cuenta.nombre) }, f.cuenta, { f.cuenta = it; f.moneda = "" })
+    val monedas = vm.cuentas.firstOrNull { it.cuenta.id == f.cuenta }?.billeteras.orEmpty()
+    Selector("Moneda", monedas.mapIndexed { i, b -> Elemento(i + 1L, "${b.moneda} · ${b.saldo.texto()}") },
+        monedas.indexOfFirst { it.moneda == f.moneda } + 1L, { f.moneda = monedas[(it - 1).toInt()].moneda })
+    Campo("Monto", f.monto) { f.monto = it }
+
+    // La selección que está en el formulario cuenta aunque no se haya pulsado "Agregar".
+    val enCurso = if (f.mercado != 0L) f.seleccion(fichas) else null
+    val todas = f.agregadas + listOfNotNull(enCurso)
+    val sugerida = f.cuotaSugerida(todas)
+    if (todas.size > 1) Campo("Cuota total${sugerida?.let { " (calculada $it)" } ?: ""}", f.cuotaTotal) { f.cuotaTotal = it }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(f.gratis, { f.gratis = it })
+        Text("Apuesta gratis")
+    }
+    Campo("Nota (opcional)", f.nota, false) { f.nota = it }
+    val monto = leerDinero(f.monto)
+    val total = if (todas.size > 1) decimal(f.cuotaTotal) ?: sugerida else todas.firstOrNull()?.cuota
+    if (monto != null && total != null) {
+        val retorno = monto.centimos.toBigDecimal() * (if (f.gratis) total - java.math.BigDecimal.ONE else total)
+        Text("Retorno posible: ${Dinero(retorno.toLong()).texto()} ${f.moneda}")
+    }
+    Button({
+        when {
+            f.mercado != 0L && enCurso == null -> vm.aviso = "Faltan datos de la selección"
+            todas.isEmpty() -> vm.aviso = "Falta la selección"
+            monto == null -> vm.aviso = "Monto no válido"
+            total == null -> vm.aviso = "Falta la cuota"
+            else -> vm.hacer({ vm.formulario = Borrador(); alGuardar() }) {
+                vm.casos.registrarApuesta(
+                    ApuestaNueva(f.cuenta, f.moneda, monto, total, f.gratis, f.nota, todas)
+                )
+            }
+        }
+    }, Modifier.fillMaxWidth()) { Text("Guardar boleto") }
+
+    deporteNuevo?.let { nombre ->
+        AlertDialog(
+            onDismissRequest = { deporteNuevo = null }, title = { Text("$nombre es de…") },
+            text = {
+                Column {
+                    listOf("Enfrentamiento" to TipoEvento.ENFRENTAMIENTO, "Varios participantes" to TipoEvento.VARIOS_PARTICIPANTES)
+                        .forEach { (t, tipo) ->
+                            TextButton({
+                                crear(Ficha(0, Lista.DEPORTE, nombre, tipoEvento = tipo)) { f.elegirDeporte(it) }
+                                deporteNuevo = null
+                            }) { Text(t) }
+                        }
+                }
+            },
+            confirmButton = { TextButton({ deporteNuevo = null }) { Text("Cancelar") } },
+        )
+    }
+    mercadoNuevo?.let { nombre ->
+        var linea by remember { mutableStateOf(false) }
+        var deJugador by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { mercadoNuevo = null }, title = { Text(nombre) },
+            text = {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(linea, { linea = it }); Text("Usa línea") }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(deJugador, { deJugador = it }); Text("Es de jugador") }
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    crear(Ficha(0, Lista.MERCADO, nombre, f.deporte, usaLinea = linea, esDeJugador = deJugador)) { f.mercado = it }
+                    mercadoNuevo = null
+                }) { Text("Guardar") }
+            },
+        )
+    }
+}
+
+@Composable
+fun Registros(vm: BetViewModel) {
+    var pagina by remember { mutableStateOf(1) }
+    var borrar by remember { mutableStateOf<Boleto?>(null) }
+    val p = paginar(vm.apuestas.boletos, pagina, 6)
+    if (p.items.isEmpty()) Text("Aún no hay apuestas.")
+    p.items.forEach { b ->
+        val cuenta = vm.cuentas.firstOrNull { it.cuenta.id == b.cuentaId }?.cuenta?.nombre.orEmpty()
+        Tarjeta {
+            b.selecciones.forEach { s ->
+                val e = vm.apuestas.eventos[s.eventoId]
+                Text(textoSeleccion(s.objetivo, s.mercado.id, s.linea, e?.localId, e?.visitanteId, vm.fichas), fontSize = 16.sp)
+                Text("${e?.fecha?.format(dia).orEmpty()}  ${e?.nombre.orEmpty()}", fontSize = 12.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${b.monto.texto()} ${b.moneda} a ${b.cuotaTotal.toPlainString()} · $cuenta · Pendiente", Modifier.weight(1f), fontSize = 13.sp)
+                TextButton({ borrar = b }) { Text("✕") }
+            }
+        }
+    }
+    Paginador(p.numero, p.total) { pagina = it }
+    borrar?.let { b ->
+        Confirmar("¿Eliminar esta apuesta? El monto vuelve al saldo.", { borrar = null }) { vm.hacer { vm.casos.borrarApuesta(b) } }
+    }
+}

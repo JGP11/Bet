@@ -2,6 +2,7 @@ package com.bet.presentation
 
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
@@ -51,14 +52,18 @@ fun Principal(vm: BetViewModel) {
             Modifier.statusBarsPadding().fillMaxWidth().height(64.dp).padding(start = if (ruta.isEmpty()) 12.dp else 0.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (ruta.isNotEmpty()) IconButton(atras) { Icon(IconoVolver, "Volver") }
-            if (pestana == "Inicio") {
+            if (ruta.isNotEmpty()) Box(Modifier.clickable { atras() }.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = SEPARACION)) {
+                Icon(IconoVolver, "Volver")
+            }
+            if (pestana == "Inicio" && ruta.isEmpty()) {
                 Image(LogoBet, null, Modifier.size(34.dp, 22.dp))
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(3.dp))
             }
             Text(
                 when {
-                    pestana == "Inicio" -> "BET"
+                    pestana == "Inicio" && ruta.isEmpty() -> "BET"
+                    ruta == "apuesta" -> "Nueva apuesta"
+                    pestana == "Registros" -> "Registros"
                     ruta == "cuentas" -> "Cuentas"
                     ruta == "todas" -> "Todas las cuentas"
                                         ruta == "detalle" -> r?.cuenta?.nombre.orEmpty()
@@ -83,12 +88,17 @@ fun Principal(vm: BetViewModel) {
         }
         key(pestana, ruta, vm.deporteAbierto, vm.listaAbierta) {
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState())
+                Modifier.weight(1f).imePadding().verticalScroll(rememberScrollState())
                     .padding(start = 20.dp, end = 20.dp, bottom = 20.dp, top = if (pestana == "Inicio") 0.dp else 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when {
-                    pestana == "Inicio" -> Inicio(vm)
+                    ruta == "apuesta" -> NuevaApuesta(vm) { ruta = ""; pestana = "Registros" }
+                    pestana == "Inicio" -> {
+                        Inicio(vm)
+                        Button({ ruta = "apuesta" }, Modifier.fillMaxWidth()) { Text("Nueva apuesta") }
+                    }
+                    pestana == "Registros" -> Registros(vm)
                     ruta == "cuentas" -> Cuentas(vm, { vm.abrirCuenta(it); ruta = "detalle" }) { ruta = "todas" }
                     ruta == "todas" -> TodasCuentas(vm) { vm.abrirCuenta(it); ruta = "detalle" }
                                         ruta == "historial" -> Historial(vm)
@@ -106,7 +116,7 @@ fun Principal(vm: BetViewModel) {
             }
         }
         NavigationBar(containerColor = Color.White) {
-            listOf("Inicio" to IconoInicio, "Ajustes" to IconoAjustes).forEach { (nombre, icono) ->
+            listOf("Inicio" to IconoInicio, "Registros" to IconoCatalogo, "Ajustes" to IconoAjustes).forEach { (nombre, icono) ->
                 NavigationBarItem(
                     selected = pestana == nombre, onClick = { pestana = nombre; ruta = "" },
                     icon = { Icon(icono, null) }, label = { Text(nombre) },

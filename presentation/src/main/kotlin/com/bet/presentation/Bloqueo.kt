@@ -48,7 +48,7 @@ private fun Teclado(pin: String, cambiar: (String) -> Unit) {
                             color = if (t == '<') MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
                             border = if (t == '<') null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         ) {
-                            Box(contentAlignment = Alignment.Center) { Text(if (t == '<') "⌫" else "$t", fontSize = 24.sp) }
+                            Box(contentAlignment = Alignment.Center) { if (t == '<') Icon(IconoBorrar, "Borrar") else Text("$t", fontSize = 24.sp) }
                         }
                     }
                 }

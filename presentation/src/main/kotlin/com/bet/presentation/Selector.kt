@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bet.domain.normalizar
@@ -23,16 +24,16 @@ data class Elemento(val id: Long, val nombre: String)
 @Composable
 fun Selector(
     etiqueta: String, opciones: List<Elemento>, elegido: Long, elegir: (Long) -> Unit,
-    agregar: ((String) -> Unit)? = null,
+    activo: Boolean = true, agregar: ((String) -> Unit)? = null,
 ) {
     var abierto by remember { mutableStateOf(false) }
     var texto by remember { mutableStateOf("") }
     Surface(
-        onClick = { texto = ""; abierto = true }, modifier = Modifier.fillMaxWidth(), shape = FormaCampo,
+        onClick = { texto = ""; abierto = true }, enabled = activo, modifier = Modifier.fillMaxWidth(), shape = FormaCampo,
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).alpha(if (activo) 1f else 0.4f)) {
                 Text(etiqueta, fontSize = 12.sp)
                 Text(opciones.firstOrNull { it.id == elegido }?.nombre ?: "Elegir", fontSize = 17.sp)
             }
@@ -44,7 +45,7 @@ fun Selector(
             Text(etiqueta, fontSize = 20.sp)
             OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 placeholder = { Text("Buscar") }, singleLine = true, shape = FormaCampo)
-            opciones.filter { normalizar(texto) in normalizar(it.nombre) }.take(8).forEach { o ->
+            opciones.filter { normalizar(texto) in normalizar(it.nombre) }.take(3).forEach { o ->
                 Text(o.nombre, Modifier.fillMaxWidth().clickable { elegir(o.id); abierto = false }.padding(vertical = 14.dp), fontSize = 17.sp)
                 HorizontalDivider()
             }

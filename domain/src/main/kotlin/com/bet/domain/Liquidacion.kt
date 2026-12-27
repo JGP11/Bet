@@ -25,6 +25,7 @@ fun Boleto.factorSugerido(): BigDecimal? {
     if (resultados.all { it == Resultado.GANADA }) return cuotaTotal
     if (resultados.all { it == Resultado.NULA }) return UNO
     if (selecciones.size == 1) return factor(resultados.first(), cuotaTotal)
+    // Con nulas o medias, un partido con varios mercados no se puede calcular.
     val mismoEvento = selecciones.map { it.eventoId }.toSet().size < selecciones.size
     if (mismoEvento || selecciones.any { it.cuota == null }) return null
     return selecciones.fold(UNO) { total, s -> total * factor(s.resultado, s.cuota!!) }

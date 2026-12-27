@@ -1,5 +1,6 @@
 package com.bet.presentation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -53,11 +54,14 @@ private fun Nombres(vm: BetViewModel, lista: Lista, deporteId: Long) {
     var nueva by remember { mutableStateOf(false) }
     val p = buscar(vm.fichas, lista, deporteId, texto, pagina)
 
-    OutlinedTextField(texto, { texto = it; pagina = 1 }, Modifier.fillMaxWidth(), label = { Text("Buscar") }, singleLine = true)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(texto, { texto = it; pagina = 1 }, Modifier.weight(1f), placeholder = { Text("Buscar") },
+            singleLine = true, shape = FormaCampo)
+        FilledIconButton({ nueva = true }) { Icon(IconoNueva, "Agregar") }
+    }
     p.items.forEach { f -> key(f.id) { Fila(vm, f) } }
     if (p.items.isEmpty()) Text("No hay nombres.")
     Paginador(p.numero, p.total) { pagina = it }
-    Button({ nueva = true }, Modifier.fillMaxWidth()) { Text("Agregar") }
     if (nueva) Editor(vm, Ficha(0, lista, texto, deporteId)) { nueva = false }
 }
 
@@ -69,11 +73,14 @@ private fun Fila(vm: BetViewModel, f: Ficha) {
     var borrar by remember { mutableStateOf(false) }
     val esDeporte = f.lista == Lista.DEPORTE
 
-    Tarjeta(alTocar = { if (esDeporte) vm.deporteAbierto = f.id else menu = true }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Surface(
+        Modifier.fillMaxWidth().clickable { if (esDeporte) vm.deporteAbierto = f.id else menu = true },
+        shape = FormaCampo, color = MaterialTheme.colorScheme.surface,
+    ) {
+        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(f.nombre, fontSize = 17.sp)
-                if (detalle(f).isNotEmpty()) Text(detalle(f), fontSize = 13.sp)
+                Text(f.nombre, fontSize = 16.sp, maxLines = 1)
+                if (detalle(f).isNotEmpty()) Text(detalle(f), fontSize = 11.sp, maxLines = 1)
             }
             Box {
                 IconButton({ menu = true }) { Icon(IconoMas, "Opciones") }
@@ -120,12 +127,13 @@ private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
                     Marca("Es de jugador", f.esDeJugador) { f = f.copy(esDeJugador = it) }
                 }
                 if (f.lista == Lista.PARTICIPANTE) {
-                    Text("Competiciones")
-                    vm.fichas.filter { it.lista == Lista.COMPETICION && it.deporteId == f.deporteId }.forEach { c ->
-                        Marca(c.nombre, c.id in f.competiciones) {
-                            f = f.copy(competiciones = if (it) f.competiciones + c.id else f.competiciones - c.id)
-                        }
+                    Text("Juega en", fontSize = 13.sp)
+                    val comps = vm.fichas.filter { it.lista == Lista.COMPETICION && it.deporteId == f.deporteId }
+                    comps.filter { it.id in f.competiciones }.forEach { c ->
+                        InputChip(true, { f = f.copy(competiciones = f.competiciones - c.id) }, { Text("${c.nombre}  ✕") })
                     }
+                    Selector("Agregar competición", comps.filter { it.id !in f.competiciones }.map { Elemento(it.id, it.nombre) },
+                        0, { f = f.copy(competiciones = f.competiciones + it) })
                 }
             }
         },

@@ -40,8 +40,11 @@ class RegistrarApuesta(private val repo: Repositorio) {
             } ?: Evento(++siguiente, s.competicionId, s.fecha, nombre, s.localId, s.visitanteId).also { nuevos += it }
             Seleccion(i + 1L, evento.id, s.mercado, s.objetivo, s.cuota, s.linea, s.enVivo)
         }
+        val cuotas = selecciones.filter { it.cuota != null }.associate { it.eventoId to it.cuota }
+        val porPartido = selecciones.map { it.copy(cuota = cuotas[it.eventoId]) }
+        require(porPartido.all { it.cuota != null }) { "Falta la cuota de un partido" }
         val boleto = Boleto(
-            boletoId, a.cuentaId, a.monto, a.cuotaTotal, selecciones, esGratis = a.esGratis,
+            boletoId, a.cuentaId, a.monto, a.cuotaTotal, porPartido, esGratis = a.esGratis,
             creado = anterior?.creado ?: LocalDateTime.now(), editado = anterior != null, nota = a.nota.trim(), moneda = a.moneda,
         )
         val errores = boleto.validar()

@@ -27,6 +27,7 @@ class Borrador {
     var orden by mutableStateOf(listOf<Long>())
     var paso by mutableStateOf(1)
     var id by mutableStateOf(0L)
+    var soloUna by mutableStateOf(false)
     var agregadas by mutableStateOf(listOf<SeleccionNueva>())
 
     var cuenta by mutableStateOf(0L)
@@ -83,6 +84,12 @@ class Borrador {
         enVivo = false; opcion = 0; participante = 0; rival = 0; orden = emptyList()
     }
 
+    /** Otro mercado del mismo partido: se conserva el partido y su cuota. */
+    fun agregarMercado(s: SeleccionNueva) {
+        agregadas = agregadas + s
+        mercado = 0; jugador = 0; linea = ""; opcion = 0; participante = 0; rival = 0; orden = emptyList()
+    }
+
     fun agregar(s: SeleccionNueva) { agregadas = agregadas + s; limpiarSeleccion() }
 
     fun editar(i: Int) {
@@ -104,11 +111,11 @@ class Borrador {
         }
     }
 
-    /** Producto de las cuotas; en el mismo partido la da la casa y hay que escribirla. */
+    /** Multiplica una cuota por partido. */
     fun cuotaSugerida(todas: List<SeleccionNueva>): BigDecimal? {
-        if (todas.isEmpty() || todas.any { it.cuota == null }) return null
-        val partidos = todas.map { listOf(it.competicionId, it.fecha, it.localId, it.visitanteId, it.nombreEvento) }
-        if (partidos.distinct().size < todas.size) return null
-        return todas.fold(BigDecimal.ONE) { a, s -> a * s.cuota!! }.setScale(2, RoundingMode.HALF_UP)
+        val partidos = todas.groupBy { listOf(it.competicionId, it.fecha, it.localId, it.visitanteId, it.nombreEvento) }
+        val cuotas = partidos.values.map { g -> g.lastOrNull { it.cuota != null }?.cuota ?: return null }
+        if (cuotas.isEmpty()) return null
+        return cuotas.fold(BigDecimal.ONE) { a, c -> a * c }.setScale(2, RoundingMode.HALF_UP)
     }
 }

@@ -67,6 +67,7 @@ fun Principal(vm: BetViewModel) {
                     ruta == "apuesta" -> if (vm.formulario.id == 0L) "Nueva apuesta" else "Editar apuesta"
                     ruta == "boleto" -> "Boleto"
                     pestana == "Registros" -> "Registros"
+                    pestana == "Consultas" -> "Consultas"
                     ruta == "cuentas" -> "Cuentas"
                     ruta == "todas" -> "Todas las cuentas"
                                         ruta == "detalle" -> r?.cuenta?.nombre.orEmpty()
@@ -77,6 +78,22 @@ fun Principal(vm: BetViewModel) {
                 },
                 Modifier.weight(1f), fontSize = 24.sp, maxLines = 1,
             )
+            if (ruta == "boleto") Box {
+                var opciones by remember { mutableStateOf(false) }
+                var quitar by remember { mutableStateOf(false) }
+                val b = vm.apuestas.boletos.firstOrNull { it.id == boletoId }
+                IconButton({ opciones = true }) { Icon(IconoMas, "Opciones") }
+                DropdownMenu(opciones, { opciones = false }) {
+                    DropdownMenuItem({ Text("Editar datos del boleto") }, {
+                        opciones = false
+                        b?.let { editarBoleto(vm, it, -1); ruta = "apuesta" }
+                    })
+                    DropdownMenuItem({ Text("Eliminar boleto") }, { opciones = false; quitar = true })
+                }
+                if (quitar && b != null) Confirmar("¿Eliminar esta apuesta? El monto vuelve al saldo.", { quitar = false }) {
+                    vm.hacer({ ruta = "" }) { vm.casos.borrarApuesta(b) }
+                }
+            }
             if (ruta == "detalle") Box {
                 IconButton({ menu = true }) { Icon(IconoMas, "Opciones") }
                 DropdownMenu(menu, { menu = false }) {
@@ -97,8 +114,9 @@ fun Principal(vm: BetViewModel) {
             ) {
                 when {
                     ruta == "apuesta" -> NuevaApuesta(vm) { ruta = ""; pestana = "Registros" }
-                    ruta == "boleto" -> DetalleBoleto(vm, boletoId, { ruta = "apuesta" }) { ruta = "" }
+                    ruta == "boleto" -> DetalleBoleto(vm, boletoId) { ruta = "apuesta" }
                     pestana == "Inicio" -> Inicio(vm)
+                    pestana == "Consultas" -> Text("En construcción.")
                     pestana == "Registros" -> Registros(vm) { boletoId = it; ruta = "boleto" }
                     ruta == "cuentas" -> Cuentas(vm, { vm.abrirCuenta(it); ruta = "detalle" }) { ruta = "todas" }
                     ruta == "todas" -> TodasCuentas(vm) { vm.abrirCuenta(it); ruta = "detalle" }
@@ -123,7 +141,7 @@ fun Principal(vm: BetViewModel) {
                 icon = { Icon(icono, null) }, label = { Text(nombre) },
             )
             ir("Inicio", IconoInicio)
-            ir("Registros", IconoCatalogo)
+            ir("Registros", IconoRegistros)
             NavigationBarItem(
                 selected = false,
                 onClick = {
@@ -132,11 +150,11 @@ fun Principal(vm: BetViewModel) {
                 },
                 icon = {
                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
-                        Text("+", Modifier.padding(horizontal = 14.dp, vertical = 4.dp), fontSize = 24.sp,
-                            color = MaterialTheme.colorScheme.onPrimary)
+                        Icon(IconoNueva, "Nueva apuesta", Modifier.padding(8.dp), tint = MaterialTheme.colorScheme.onPrimary)
                     }
                 },
             )
+            ir("Consultas", IconoConsultas)
             ir("Ajustes", IconoAjustes)
         }
     }

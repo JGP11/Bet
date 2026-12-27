@@ -72,3 +72,8 @@ fun saldo(cuentaId: Long, movimientos: List<Movimiento>, boletos: List<Boleto>, 
     }
     return total
 }
+
+fun retornoPosible(monto: Dinero, cuota: BigDecimal, gratis: Boolean): Dinero {
+    val factor = if (gratis) cuota - UNO else cuota
+    return Dinero((BigDecimal(monto.centimos) * factor).setScale(0, RoundingMode.HALF_UP).longValueExact())
+}

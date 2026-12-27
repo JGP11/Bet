@@ -55,6 +55,7 @@ interface BetDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun poner(e: EventoE)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun poner(b: BoletoE)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun poner(s: SeleccionE)
+    @Query("DELETE FROM seleccion WHERE boletoId = :id") suspend fun quitarSelecciones(id: Long)
     @Query("DELETE FROM evento") suspend fun vaciarEventos()
     @Query("DELETE FROM boleto") suspend fun vaciarBoletos()
     @Query("DELETE FROM seleccion") suspend fun vaciarSelecciones()
@@ -63,6 +64,7 @@ interface BetDao {
     suspend fun guardarApuesta(boleto: BoletoE, selecciones: List<SeleccionE>, eventos: List<EventoE>) {
         eventos.forEach { poner(it) }
         poner(boleto)
+        quitarSelecciones(boleto.id)
         selecciones.forEach { poner(it) }
     }
 

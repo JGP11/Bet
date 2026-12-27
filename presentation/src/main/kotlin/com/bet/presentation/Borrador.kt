@@ -25,6 +25,8 @@ class Borrador {
     var participante by mutableStateOf(0L)
     var rival by mutableStateOf(0L)
     var orden by mutableStateOf(listOf<Long>())
+    var paso by mutableStateOf(1)
+    var id by mutableStateOf(0L)
     var agregadas by mutableStateOf(listOf<SeleccionNueva>())
 
     var cuenta by mutableStateOf(0L)
@@ -61,6 +63,18 @@ class Borrador {
             Mercado(m.id, m.usaLinea, m.esDeJugador), objetivo, decimal(linea).takeIf { m.usaLinea },
             decimal(cuota), enVivo,
         )
+    }
+
+    fun cargar(b: Boleto, eventos: Map<Long, Evento>, fichas: List<Ficha>) {
+        agregadas = b.selecciones.map { s ->
+            val e = eventos.getValue(s.eventoId)
+            SeleccionNueva(e.fecha, fichas.firstOrNull { it.id == e.competicionId }?.deporteId ?: 0, e.competicionId,
+                e.localId, e.visitanteId, e.nombre, s.mercado, s.objetivo, s.linea, s.cuota, s.enVivo)
+        }
+        id = b.id; paso = 1
+        agregadas.lastOrNull()?.let { fecha = it.fecha; deporte = it.deporteId; competicion = it.competicionId }
+        cuenta = b.cuentaId; moneda = b.moneda; monto = b.monto.editable()
+        cuotaTotal = b.cuotaTotal.toPlainString(); gratis = b.esGratis; nota = b.nota
     }
 
     /** Deja deporte, competición y fecha para la siguiente. */

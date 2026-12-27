@@ -1,6 +1,10 @@
 package com.bet.presentation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -10,9 +14,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bet.domain.normalizar
 
+val FormaCampo = RoundedCornerShape(14.dp)
+
 data class Elemento(val id: Long, val nombre: String)
 
-/** Lista desplegable con buscador; "+ Agregar" crea sin salir del formulario. */
+/** Campo único de la app: al tocarlo sube un panel con buscador y sugerencias. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Selector(
     etiqueta: String, opciones: List<Elemento>, elegido: Long, elegir: (Long) -> Unit,
@@ -20,29 +27,31 @@ fun Selector(
 ) {
     var abierto by remember { mutableStateOf(false) }
     var texto by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxWidth().clickable { texto = ""; abierto = true }.padding(vertical = 6.dp)) {
-        Text(etiqueta, fontSize = 13.sp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(opciones.firstOrNull { it.id == elegido }?.nombre ?: "Elegir", Modifier.weight(1f), fontSize = 17.sp)
+    Surface(
+        onClick = { texto = ""; abierto = true }, modifier = Modifier.fillMaxWidth(), shape = FormaCampo,
+        color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(etiqueta, fontSize = 12.sp)
+                Text(opciones.firstOrNull { it.id == elegido }?.nombre ?: "Elegir", fontSize = 17.sp)
+            }
             Text("▾")
         }
-        HorizontalDivider()
     }
-    if (abierto) {
-        val vistas = opciones.filter { normalizar(texto) in normalizar(it.nombre) }.take(6)
-        AlertDialog(
-            onDismissRequest = { abierto = false },
-            title = { Text(etiqueta) },
-            text = {
-                Column {
-                    OutlinedTextField(texto, { texto = it }, label = { Text("Buscar") }, singleLine = true)
-                    vistas.forEach { o -> TextButton({ elegir(o.id); abierto = false }) { Text(o.nombre) } }
-                    val repetido = opciones.any { normalizar(it.nombre) == normalizar(texto) }
-                    if (agregar != null && texto.isNotBlank() && !repetido)
-                        Button({ agregar(texto); abierto = false }, Modifier.fillMaxWidth()) { Text("+ Agregar «$texto»") }
-                }
-            },
-            confirmButton = { TextButton({ abierto = false }) { Text("Cerrar") } },
-        )
+    if (abierto) ModalBottomSheet(onDismissRequest = { abierto = false }) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding()) {
+            Text(etiqueta, fontSize = 20.sp)
+            OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                placeholder = { Text("Buscar") }, singleLine = true, shape = FormaCampo)
+            opciones.filter { normalizar(texto) in normalizar(it.nombre) }.take(8).forEach { o ->
+                Text(o.nombre, Modifier.fillMaxWidth().clickable { elegir(o.id); abierto = false }.padding(vertical = 14.dp), fontSize = 17.sp)
+                HorizontalDivider()
+            }
+            val repetido = opciones.any { normalizar(it.nombre) == normalizar(texto) }
+            if (agregar != null && texto.isNotBlank() && !repetido)
+                TextButton({ agregar(texto); abierto = false }) { Text("+ Agregar «$texto»") }
+            else if (agregar != null && opciones.isEmpty()) Text("Escribe un nombre para agregarlo.", Modifier.padding(top = 8.dp))
+        }
     }
 }

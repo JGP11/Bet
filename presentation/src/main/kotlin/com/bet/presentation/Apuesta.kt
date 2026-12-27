@@ -1,6 +1,11 @@
 package com.bet.presentation
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -31,19 +36,12 @@ fun textoSeleccion(s: Objetivo, mercado: Long, linea: java.math.BigDecimal?, loc
 
 @Composable
 private fun Campo(etiqueta: String, valor: String, numero: Boolean = true, cambiar: (String) -> Unit) = OutlinedTextField(
-    valor, cambiar, Modifier.fillMaxWidth(), label = { Text(etiqueta) }, singleLine = true,
+    valor, cambiar, Modifier.fillMaxWidth(), label = { Text(etiqueta) }, singleLine = true, shape = FormaCampo,
+    colors = OutlinedTextFieldDefaults.colors(
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface,
+    ),
     keyboardOptions = KeyboardOptions(keyboardType = if (numero) KeyboardType.Decimal else KeyboardType.Text),
 )
-
-@Composable
-private fun Opciones(textos: List<String>, elegida: Int, elegir: (Int) -> Unit) = Column {
-    textos.forEachIndexed { i, t ->
-        Row(Modifier.fillMaxWidth().clickable { elegir(i) }, verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(i == elegida, { elegir(i) })
-            Text(t)
-        }
-    }
-}
 
 @Composable
 fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
@@ -53,8 +51,15 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
     var mercadoNuevo by remember { mutableStateOf<String?>(null) }
     var deporteNuevo by remember { mutableStateOf<String?>(null) }
 
+    val recientes = vm.apuestas.boletos.flatMap { it.selecciones }.flatMap { s ->
+        val e = vm.apuestas.eventos[s.eventoId]
+        listOfNotNull(s.mercado.id, e?.competicionId, e?.localId, e?.visitanteId,
+            fichas.firstOrNull { it.id == e?.competicionId }?.deporteId)
+    }.distinct()
     fun de(lista: Lista, filtro: (Ficha) -> Boolean = { true }) = fichas
-        .filter { it.lista == lista && !it.oculto && filtro(it) }.map { Elemento(it.id, it.nombre) }
+        .filter { it.lista == lista && !it.oculto && filtro(it) }
+        .sortedBy { recientes.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+        .map { Elemento(it.id, it.nombre) }
     fun crear(ficha: Ficha, listo: (Long) -> Unit) = vm.hacer {
         val igual = vm.casos.catalogo.ver().firstOrNull {
             it.lista == ficha.lista && it.deporteId == ficha.deporteId && normalizar(it.nombre) == normalizar(ficha.nombre)
@@ -71,6 +76,8 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
     val duelo = deporte?.tipoEvento == TipoEvento.ENFRENTAMIENTO
     val mercado = fichas.firstOrNull { it.id == f.mercado }
 
+    Text(if (f.paso == 1) "Paso 1 de 2 · Selecciones" else "Paso 2 de 2 · Boleto", fontSize = 13.sp)
+    if (f.paso == 1) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(f.fecha.format(dia), fontSize = 17.sp)
         Box(Modifier.clickable { calendario = true }.padding(start = SEPARACION, top = 8.dp, bottom = 8.dp, end = 12.dp)) {
@@ -118,9 +125,10 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
             Text("Selección", fontSize = 13.sp)
             val m = listOfNotNull(mercado.nombre, f.linea.takeIf { mercado.usaLinea && it.isNotBlank() }).joinToString(" ")
             fun n(id: Long, si: String) = fichas.firstOrNull { it.id == id }?.nombre ?: si
-            if (duelo) Opciones(listOf("${n(f.local, "Local")} + $m", "${n(f.visitante, "Visitante")} + $m", m), f.opcion) { f.opcion = it }
-            else {
-                Opciones(listOf("Participante + $m", "A sobre B", "Varios en orden", m), f.opcion) { f.opcion = it }
+            val textos = if (duelo) listOf("${n(f.local, "Local")} + $m", "${n(f.visitante, "Visitante")} + $m", m)
+                else listOf("Participante + $m", "A sobre B", "Varios en orden", m)
+            Selector("Selección", textos.mapIndexed { i, t -> Elemento(i + 1L, t) }, f.opcion + 1L, { f.opcion = (it - 1).toInt() })
+            if (!duelo) {
                 val todos = de(Lista.PARTICIPANTE) { it.deporteId == f.deporte }
                 fun nuevo(nombre: String) = Ficha(0, Lista.PARTICIPANTE, nombre, f.deporte, competiciones = setOf(f.competicion))
                 if (f.opcion == 0 || f.opcion == 1)
@@ -153,16 +161,23 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
         }
     }
 
-    Text("Boleto", fontSize = 20.sp)
+    Button({
+        val s = if (f.mercado != 0L) f.seleccion(fichas) else null
+        when {
+            f.mercado != 0L && s == null -> vm.aviso = "Faltan datos de la selección"
+            s == null && f.agregadas.isEmpty() -> vm.aviso = "Falta la selección"
+            else -> { if (s != null) f.agregar(s); f.paso = 2 }
+        }
+    }, Modifier.fillMaxWidth()) { Text("Continuar al boleto") }
+    } else {
+    TextButton({ f.paso = 1 }) { Text("‹ Volver a las selecciones (${f.agregadas.size})") }
     Selector("Cuenta", vm.cuentas.map { Elemento(it.cuenta.id, it.cuenta.nombre) }, f.cuenta, { f.cuenta = it; f.moneda = "" })
     val monedas = vm.cuentas.firstOrNull { it.cuenta.id == f.cuenta }?.billeteras.orEmpty()
     Selector("Moneda", monedas.mapIndexed { i, b -> Elemento(i + 1L, "${b.moneda} · ${b.saldo.texto()}") },
         monedas.indexOfFirst { it.moneda == f.moneda } + 1L, { f.moneda = monedas[(it - 1).toInt()].moneda })
     Campo("Monto", f.monto) { f.monto = it }
 
-    // La selección que está en el formulario cuenta aunque no se haya pulsado "Agregar".
-    val enCurso = if (f.mercado != 0L) f.seleccion(fichas) else null
-    val todas = f.agregadas + listOfNotNull(enCurso)
+    val todas = f.agregadas
     val sugerida = f.cuotaSugerida(todas)
     if (todas.size > 1) Campo("Cuota total${sugerida?.let { " (calculada $it)" } ?: ""}", f.cuotaTotal) { f.cuotaTotal = it }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -173,22 +188,21 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
     val monto = leerDinero(f.monto)
     val total = if (todas.size > 1) decimal(f.cuotaTotal) ?: sugerida else todas.firstOrNull()?.cuota
     if (monto != null && total != null) {
-        val retorno = monto.centimos.toBigDecimal() * (if (f.gratis) total - java.math.BigDecimal.ONE else total)
-        Text("Retorno posible: ${Dinero(retorno.toLong()).texto()} ${f.moneda}")
+        Text("Retorno posible: ${retornoPosible(monto, total, f.gratis).texto()} ${f.moneda}")
     }
     Button({
         when {
-            f.mercado != 0L && enCurso == null -> vm.aviso = "Faltan datos de la selección"
             todas.isEmpty() -> vm.aviso = "Falta la selección"
             monto == null -> vm.aviso = "Monto no válido"
             total == null -> vm.aviso = "Falta la cuota"
             else -> vm.hacer({ vm.formulario = Borrador(); alGuardar() }) {
                 vm.casos.registrarApuesta(
-                    ApuestaNueva(f.cuenta, f.moneda, monto, total, f.gratis, f.nota, todas)
+                    ApuestaNueva(f.cuenta, f.moneda, monto, total, f.gratis, f.nota, todas, f.id)
                 )
             }
         }
     }, Modifier.fillMaxWidth()) { Text("Guardar boleto") }
+    }
 
     deporteNuevo?.let { nombre ->
         AlertDialog(
@@ -228,28 +242,78 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
     }
 }
 
+/** Boleto con talón lateral. */
 @Composable
-fun Registros(vm: BetViewModel) {
-    var pagina by remember { mutableStateOf(1) }
-    var borrar by remember { mutableStateOf<Boleto?>(null) }
-    val p = paginar(vm.apuestas.boletos, pagina, 6)
-    if (p.items.isEmpty()) Text("Aún no hay apuestas.")
-    p.items.forEach { b ->
-        val cuenta = vm.cuentas.firstOrNull { it.cuenta.id == b.cuentaId }?.cuenta?.nombre.orEmpty()
-        Tarjeta {
-            b.selecciones.forEach { s ->
-                val e = vm.apuestas.eventos[s.eventoId]
-                Text(textoSeleccion(s.objetivo, s.mercado.id, s.linea, e?.localId, e?.visitanteId, vm.fichas), fontSize = 16.sp)
-                Text("${e?.fecha?.format(dia).orEmpty()}  ${e?.nombre.orEmpty()}", fontSize = 12.sp)
+private fun Boletin(vm: BetViewModel, b: Boleto, alTocar: (() -> Unit)?) {
+    val cuenta = vm.cuentas.firstOrNull { it.cuenta.id == b.cuentaId }?.cuenta?.nombre.orEmpty()
+    val n = b.selecciones.size
+    val tipo = if (n == 1) "Simple" else if (b.selecciones.map { it.eventoId }.distinct().size == 1) "Partido" else "Comb."
+    Surface(
+        Modifier.fillMaxWidth().then(if (alTocar != null) Modifier.clickable(onClick = alTocar) else Modifier),
+        shape = FormaCampo, color = MaterialTheme.colorScheme.surface,
+    ) {
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            Column(
+                Modifier.width(64.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary),
+                Arrangement.Center, Alignment.CenterHorizontally,
+            ) {
+                Text("×$n", fontSize = 22.sp, color = MaterialTheme.colorScheme.onPrimary)
+                Text(tipo, fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimary)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${b.monto.texto()} ${b.moneda} a ${b.cuotaTotal.toPlainString()} · $cuenta · Pendiente", Modifier.weight(1f), fontSize = 13.sp)
-                TextButton({ borrar = b }) { Text("✕") }
+            val linea = MaterialTheme.colorScheme.outline
+            Box(Modifier.width(2.dp).fillMaxHeight().drawBehind {
+                drawLine(linea, Offset(0f, 0f), Offset(0f, size.height), 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f)))
+            })
+            Column(Modifier.weight(1f).padding(14.dp), Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    Text("${b.creado?.toLocalDate()?.format(dia).orEmpty()} · $cuenta", fontSize = 12.sp)
+                    Text("Pendiente", fontSize = 12.sp)
+                }
+                Text("${b.monto.texto()} ${b.moneda}", fontSize = 20.sp)
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    Text("Cuota ${b.cuotaTotal.toPlainString()}", fontSize = 12.sp)
+                    Text("Retorno ${retornoPosible(b.monto, b.cuotaTotal, b.esGratis).texto()}", fontSize = 12.sp)
+                }
             }
         }
     }
+}
+
+@Composable
+fun Registros(vm: BetViewModel, abrir: (Long) -> Unit) {
+    var pagina by rememberSaveable { mutableStateOf(1) }
+    val p = paginar(vm.apuestas.boletos, pagina, 5)
+    if (p.items.isEmpty()) Text("Aún no hay apuestas.")
+    p.items.forEach { b -> Boletin(vm, b) { abrir(b.id) } }
     Paginador(p.numero, p.total) { pagina = it }
-    borrar?.let { b ->
-        Confirmar("¿Eliminar esta apuesta? El monto vuelve al saldo.", { borrar = null }) { vm.hacer { vm.casos.borrarApuesta(b) } }
+}
+
+@Composable
+fun DetalleBoleto(vm: BetViewModel, id: Long, editar: () -> Unit, salir: () -> Unit) {
+    val b = vm.apuestas.boletos.firstOrNull { it.id == id } ?: return
+    var borrar by remember { mutableStateOf(false) }
+    Boletin(vm, b, null)
+    b.selecciones.forEach { s ->
+        val e = vm.apuestas.eventos[s.eventoId]
+        Tarjeta {
+            Text(textoSeleccion(s.objetivo, s.mercado.id, s.linea, e?.localId, e?.visitanteId, vm.fichas), fontSize = 16.sp)
+            fun n(x: Long?) = vm.fichas.firstOrNull { it.id == x }?.nombre.orEmpty()
+            val partido = e?.nombre ?: "${n(e?.localId)} vs ${n(e?.visitanteId)}"
+            Text("$partido · ${e?.fecha?.format(dia).orEmpty()}", fontSize = 12.sp)
+            Text("Cuota ${s.cuota?.toPlainString() ?: "-"} · ${if (s.enVivo) "En vivo" else "Previo"}", fontSize = 12.sp)
+        }
+    }
+    if (b.nota.isNotBlank()) Text("Nota: ${b.nota}")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button({
+            val borrador = Borrador()
+            borrador.cargar(b, vm.apuestas.eventos, vm.fichas)
+            vm.formulario = borrador
+            editar()
+        }, Modifier.weight(1f)) { Text("Editar") }
+        OutlinedButton({ borrar = true }, Modifier.weight(1f)) { Text("Eliminar") }
+    }
+    if (borrar) Confirmar("¿Eliminar esta apuesta? El monto vuelve al saldo.", { borrar = false }) {
+        vm.hacer({ salir() }) { vm.casos.borrarApuesta(b) }
     }
 }

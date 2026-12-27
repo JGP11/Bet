@@ -2,6 +2,7 @@ package com.bet.presentation
 
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,6 +38,7 @@ import java.time.LocalDate
 fun Principal(vm: BetViewModel) {
     var pestana by remember { mutableStateOf("Inicio") }
     var ruta by remember { mutableStateOf("") }
+    var boletoId by remember { mutableStateOf(0L) }
     var menu by remember { mutableStateOf(false) }
     var renombrar by remember { mutableStateOf(false) }
     var borrar by remember { mutableStateOf(false) }
@@ -62,7 +64,8 @@ fun Principal(vm: BetViewModel) {
             Text(
                 when {
                     pestana == "Inicio" && ruta.isEmpty() -> "BET"
-                    ruta == "apuesta" -> "Nueva apuesta"
+                    ruta == "apuesta" -> if (vm.formulario.id == 0L) "Nueva apuesta" else "Editar apuesta"
+                    ruta == "boleto" -> "Boleto"
                     pestana == "Registros" -> "Registros"
                     ruta == "cuentas" -> "Cuentas"
                     ruta == "todas" -> "Todas las cuentas"
@@ -94,11 +97,9 @@ fun Principal(vm: BetViewModel) {
             ) {
                 when {
                     ruta == "apuesta" -> NuevaApuesta(vm) { ruta = ""; pestana = "Registros" }
-                    pestana == "Inicio" -> {
-                        Inicio(vm)
-                        Button({ ruta = "apuesta" }, Modifier.fillMaxWidth()) { Text("Nueva apuesta") }
-                    }
-                    pestana == "Registros" -> Registros(vm)
+                    ruta == "boleto" -> DetalleBoleto(vm, boletoId, { ruta = "apuesta" }) { ruta = "" }
+                    pestana == "Inicio" -> Inicio(vm)
+                    pestana == "Registros" -> Registros(vm) { boletoId = it; ruta = "boleto" }
                     ruta == "cuentas" -> Cuentas(vm, { vm.abrirCuenta(it); ruta = "detalle" }) { ruta = "todas" }
                     ruta == "todas" -> TodasCuentas(vm) { vm.abrirCuenta(it); ruta = "detalle" }
                                         ruta == "historial" -> Historial(vm)
@@ -116,12 +117,27 @@ fun Principal(vm: BetViewModel) {
             }
         }
         NavigationBar(containerColor = Color.White) {
-            listOf("Inicio" to IconoInicio, "Registros" to IconoCatalogo, "Ajustes" to IconoAjustes).forEach { (nombre, icono) ->
-                NavigationBarItem(
-                    selected = pestana == nombre, onClick = { pestana = nombre; ruta = "" },
-                    icon = { Icon(icono, null) }, label = { Text(nombre) },
-                )
-            }
+            @Composable
+            fun RowScope.ir(nombre: String, icono: ImageVector) = NavigationBarItem(
+                selected = pestana == nombre && ruta != "apuesta", onClick = { pestana = nombre; ruta = "" },
+                icon = { Icon(icono, null) }, label = { Text(nombre) },
+            )
+            ir("Inicio", IconoInicio)
+            ir("Registros", IconoCatalogo)
+            NavigationBarItem(
+                selected = false,
+                onClick = {
+                    if (vm.formulario.id != 0L) vm.formulario = Borrador()
+                    ruta = "apuesta"
+                },
+                icon = {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                        Text("+", Modifier.padding(horizontal = 14.dp, vertical = 4.dp), fontSize = 24.sp,
+                            color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                },
+            )
+            ir("Ajustes", IconoAjustes)
         }
     }
     if (renombrar && r != null) Formulario("Renombrar", listOf("Nombre"), listOf(r.cuenta.nombre), false, { renombrar = false }) { v ->

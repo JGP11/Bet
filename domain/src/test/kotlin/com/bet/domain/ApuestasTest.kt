@@ -26,6 +26,14 @@ class ApuestasTest {
         assertEquals(Dinero(1000), saldo(1, r.totales(), r.boletos(), "USD"))
     }
 
+    @Test fun editarNoCuentaDosVeces() = runBlocking {
+        val r = conSaldo()
+        RegistrarApuesta(r)(apuesta(900, sel))
+        RegistrarApuesta(r)(apuesta(1000, sel).copy(id = 1))
+        assertEquals(1, r.b.size)
+        assertEquals(Dinero(0), saldo(1, r.totales(), r.boletos(), "USD"))
+    }
+
     @Test fun mismoPartidoCompartenEvento() = runBlocking {
         val r = conSaldo()
         RegistrarApuesta(r)(apuesta(100, sel, sel.copy(objetivo = Objetivo.Visitante)))

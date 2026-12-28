@@ -108,7 +108,11 @@ fun Principal(vm: BetViewModel) {
         }
         key(pestana, ruta, vm.deporteAbierto, vm.listaAbierta) {
             Column(
-                Modifier.weight(1f).imePadding().verticalScroll(rememberScrollState())
+                Modifier.weight(1f).imePadding().then(
+                    // Las listas del catálogo no se desplazan: tienen la paginación fija.
+                    if (ruta == "catalogo" && (vm.listaAbierta != null || vm.deporteAbierto == 0L)) Modifier
+                    else Modifier.verticalScroll(rememberScrollState())
+                )
                     .padding(start = 20.dp, end = 20.dp, bottom = 20.dp, top = if (pestana == "Inicio") 0.dp else 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -149,8 +153,8 @@ fun Principal(vm: BetViewModel) {
                     ruta = "apuesta"
                 },
                 icon = {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
-                        Icon(IconoNueva, "Nueva apuesta", Modifier.padding(8.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                    Surface(shape = FormaCampo, color = MaterialTheme.colorScheme.primary) {
+                        Icon(IconoBoletoNuevo, "Nueva apuesta", Modifier.padding(8.dp), tint = MaterialTheme.colorScheme.onPrimary)
                     }
                 },
             )

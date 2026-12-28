@@ -4,10 +4,10 @@ class VerCatalogo(private val repo: CatalogoRepositorio) {
     suspend operator fun invoke() = repo.fichas().sortedBy { normalizar(it.nombre) }
 }
 
-fun buscar(fichas: List<Ficha>, lista: Lista, deporteId: Long, texto: String, pagina: Int): Pagina<Ficha> =
+fun buscar(fichas: List<Ficha>, lista: Lista, deporteId: Long, texto: String, pagina: Int, tamano: Int = 6): Pagina<Ficha> =
     paginar(
         fichas.filter { it.lista == lista && it.deporteId == deporteId && normalizar(texto) in normalizar(it.nombre) },
-        pagina, 6,
+        pagina, tamano,
     )
 
 class GuardarFicha(private val repo: CatalogoRepositorio) {

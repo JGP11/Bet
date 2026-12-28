@@ -6,6 +6,9 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 
+/** Lo que identifica a un evento. */
+fun SeleccionNueva.partido() = listOf(competicionId, fecha, localId, visitanteId, nombreEvento)
+
 fun decimal(texto: String) = texto.trim().replace(',', '.').toBigDecimalOrNull()
 
 /** Lo que se está escribiendo. Vive en el ViewModel para no perderse al cambiar de pestaña. */
@@ -28,6 +31,7 @@ class Borrador {
     var paso by mutableStateOf(1)
     var id by mutableStateOf(0L)
     var soloUna by mutableStateOf(false)
+    var editando by mutableStateOf(-1)
     var agregadas by mutableStateOf(listOf<SeleccionNueva>())
 
     var cuenta by mutableStateOf(0L)
@@ -92,9 +96,26 @@ class Borrador {
 
     fun agregar(s: SeleccionNueva) { agregadas = agregadas + s; limpiarSeleccion() }
 
+    /** Guarda lo del formulario sobre la selección abierta. La cuota vale para todo su evento. */
+    fun actualizar(fichas: List<Ficha>): Boolean {
+        if (editando < 0) return true
+        val s = seleccion(fichas) ?: return false
+        agregadas = agregadas.mapIndexed { j, x ->
+            if (j == editando) s else if (x.partido() == s.partido() && s.cuota != null) x.copy(cuota = s.cuota) else x
+        }
+        editando = -1
+        limpiarSeleccion()
+        return true
+    }
+
+    fun quitar(i: Int) {
+        agregadas = agregadas.filterIndexed { j, _ -> j != i }
+        if (i == editando) { editando = -1; limpiarSeleccion() } else if (i < editando) editando--
+    }
+
     fun editar(i: Int) {
         val s = agregadas[i]
-        agregadas = agregadas.filterIndexed { j, _ -> j != i }
+        editando = i
         fecha = s.fecha; deporte = s.deporteId; competicion = s.competicionId
         local = s.localId ?: 0; visitante = s.visitanteId ?: 0; evento = s.nombreEvento.orEmpty()
         mercado = s.mercado.id; linea = s.linea?.toPlainString().orEmpty()
@@ -113,7 +134,7 @@ class Borrador {
 
     /** Multiplica una cuota por partido. */
     fun cuotaSugerida(todas: List<SeleccionNueva>): BigDecimal? {
-        val partidos = todas.groupBy { listOf(it.competicionId, it.fecha, it.localId, it.visitanteId, it.nombreEvento) }
+        val partidos = todas.groupBy { it.partido() }
         val cuotas = partidos.values.map { g -> g.lastOrNull { it.cuota != null }?.cuota ?: return null }
         if (cuotas.isEmpty()) return null
         return cuotas.fold(BigDecimal.ONE) { a, c -> a * c }.setScale(2, RoundingMode.HALF_UP)

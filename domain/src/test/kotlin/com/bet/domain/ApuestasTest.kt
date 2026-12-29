@@ -37,7 +37,9 @@ class ApuestasTest {
     @Test fun evolucionDescuentaLoApostado() = runBlocking {
         val r = conSaldo()
         RegistrarApuesta(r)(apuesta(400, sel))
-        assertEquals(Dinero(600), VerEvolucion(r)(1, "USD").last())
+        val puntos = VerEvolucion(r)(1, "USD")
+        assertEquals(Dinero(600), puntos.last().saldo)
+        assertEquals(3, puntos.size)
     }
 
     @Test fun mismoPartidoCompartenEvento() = runBlocking {

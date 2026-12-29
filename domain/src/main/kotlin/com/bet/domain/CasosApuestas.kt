@@ -68,19 +68,35 @@ class VerApuestas(private val repo: Repositorio) {
     )
 }
 
-/** Saldo al cierre de cada día con actividad, para el gráfico. */
+data class Punto(val fecha: java.time.LocalDate, val saldo: Dinero)
+
+/** Un punto por cada depósito, retiro o apuesta; empieza en cero. */
 class VerEvolucion(private val repo: Repositorio) {
-    suspend operator fun invoke(cuentaId: Long, moneda: String): List<Dinero> {
+    suspend operator fun invoke(cuentaId: Long, moneda: String): List<Punto> {
         val cambios = repo.movimientos()
             .filter { it.cuentaId == cuentaId && it.moneda == moneda }
-            .map { it.fecha?.toLocalDate() to (if (it.tipo == Movimiento.Tipo.DEPOSITO) it.monto.centimos else -it.monto.centimos) } +
+            .map { it.fecha to (if (it.tipo == Movimiento.Tipo.DEPOSITO) it.monto.centimos else -it.monto.centimos) } +
             repo.boletos()
                 .filter { it.cuentaId == cuentaId && it.moneda == moneda && !it.eliminado }
-                .map { it.creado?.toLocalDate() to ((it.retorno()?.centimos ?: 0) - it.montoPropio().centimos) }
+                .map { it.creado to ((it.retorno()?.centimos ?: 0) - it.montoPropio().centimos) }
+        val orden = cambios.sortedBy { it.first }
+        val inicio = orden.firstOrNull()?.first?.toLocalDate() ?: return emptyList()
         var total = 0L
-        return cambios.groupBy { it.first ?: java.time.LocalDate.MIN }.toSortedMap().values.map { dia ->
-            total += dia.sumOf { it.second }
-            Dinero(total)
+        return listOf(Punto(inicio, Dinero(0))) + orden.map { (fecha, c) ->
+            total += c
+            Punto(fecha?.toLocalDate() ?: inicio, Dinero(total))
         }
     }
 }
+
+/** dias = 0 es todo. El recorte conserva el saldo con el que empieza el periodo. */
+fun recortar(puntos: List<Punto>, dias: Int, hoy: java.time.LocalDate): List<Punto> {
+    if (dias == 0 || puntos.isEmpty()) return puntos
+    val desde = hoy.minusDays(dias - 1L)
+    val dentro = puntos.filter { it.fecha >= desde }
+    val previo = puntos.lastOrNull { it.fecha < desde } ?: return dentro
+    return listOf(Punto(desde, previo.saldo)) + dentro.ifEmpty { listOf(Punto(hoy, previo.saldo)) }
+}
+
+fun enPeriodo(fecha: java.time.LocalDate?, dias: Int, hoy: java.time.LocalDate) =
+    dias == 0 || (fecha != null && fecha >= hoy.minusDays(dias - 1L))

@@ -38,6 +38,11 @@ interface Preferencias {
     fun cuentaInicio(): Long
     fun monedaInicio(): String
     fun elegirInicio(cuentaId: Long, moneda: String)
+    /** 0 es el color por defecto. */
+    fun color(): Int = 0
+    fun guardarColor(color: Int) {}
+    fun verGrafico(): Boolean = false
+    fun guardarVerGrafico(ver: Boolean) {}
 }
 
 /** Acepta "10", "10,5" o "10.50"; null si no es un importe positivo. */

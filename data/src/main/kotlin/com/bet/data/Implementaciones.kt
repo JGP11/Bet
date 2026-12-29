@@ -245,6 +245,10 @@ class AccesoLocal(context: Context) : Acceso, Preferencias {
     override fun fallos() = p.getInt("fallos", 0)
     override fun bloqueadoHasta() = p.getLong("hasta", 0L)
     override fun guardarIntentos(fallos: Int, hasta: Long) { p.edit().putInt("fallos", fallos).putLong("hasta", hasta).commit() }
+    override fun color() = p.getInt("color", 0)
+    override fun guardarColor(color: Int) { p.edit().putInt("color", color).apply() }
+    override fun verGrafico() = p.getBoolean("grafico", false)
+    override fun guardarVerGrafico(ver: Boolean) { p.edit().putBoolean("grafico", ver).apply() }
     override fun cuentaInicio() = p.getLong("inicio", 0L)
     override fun monedaInicio() = p.getString("moneda", "").orEmpty()
     override fun elegirInicio(cuentaId: Long, moneda: String) {

@@ -48,6 +48,10 @@ class Casos(private val repo: Repositorio, private val acceso: Acceso, private v
     val validarCodigo = ValidarCodigo(acceso)
 
     fun hayPin() = acceso.hayPin()
+    fun color() = prefs.color()
+    fun guardarColor(color: Int) = prefs.guardarColor(color)
+    fun verGrafico() = prefs.verGrafico()
+    fun guardarVerGrafico(ver: Boolean) = prefs.guardarVerGrafico(ver)
     fun elegirInicio(cuentaId: Long, moneda: String) = prefs.elegirInicio(cuentaId, moneda)
     fun diasSinRespaldo() = acceso.diasSinRespaldo()
     suspend fun exportar() = repo.exportar()

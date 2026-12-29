@@ -2,6 +2,8 @@ package com.bet.presentation
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -68,9 +70,7 @@ private fun corto(o: Objetivo, mercado: Long, linea: java.math.BigDecimal?, loca
 
 @Composable
 private fun ListaAgregadas(f: Borrador, fichas: List<Ficha>, avisar: (String) -> Unit) {
-    var pagina by remember { mutableStateOf(1) }
-    val p = paginar(f.agregadas.withIndex().groupBy { it.value.partido() }.values.toList(), pagina, 3)
-    p.items.forEach { grupo ->
+    f.agregadas.withIndex().groupBy { it.value.partido() }.values.forEach { grupo ->
         val e = grupo.first().value
         Tarjeta {
             Text(
@@ -93,7 +93,6 @@ private fun ListaAgregadas(f: Borrador, fichas: List<Ficha>, avisar: (String) ->
             }
         }
     }
-    Paginador(p.numero, p.total) { pagina = it }
 }
 
 @Composable
@@ -347,16 +346,24 @@ private fun Boletin(vm: BetViewModel, b: Boleto, alTocar: (() -> Unit)?) {
 
 @Composable
 fun Registros(vm: BetViewModel, abrir: (Long) -> Unit) {
-    var pagina by rememberSaveable { mutableStateOf(1) }
-    var total by remember { mutableStateOf(1) }
-    Column(Modifier.fillMaxSize()) {
-        Llenar(112.dp) { caben ->
-            val p = paginar(vm.apuestas.boletos, pagina, caben)
-            total = p.total
-            if (p.items.isEmpty()) Text("Aún no hay apuestas.")
-            p.items.forEach { b -> Boletin(vm, b) { abrir(b.id) } }
+    var texto by rememberSaveable { mutableStateOf("") }
+    var dias by rememberSaveable { mutableStateOf(0) }
+    val hoy = java.time.LocalDate.now()
+    val vistas = vm.apuestas.boletos.filter { b ->
+        enPeriodo(b.creado?.toLocalDate(), dias, hoy) && (texto.isBlank() || b.selecciones.any { s ->
+            val e = vm.apuestas.eventos[s.eventoId]
+            val nombres = "${e?.nombre.orEmpty()} ${nombre(vm.fichas, e?.localId)} ${nombre(vm.fichas, e?.visitanteId)} ${nombre(vm.fichas, s.mercado.id)}"
+            normalizar(texto) in normalizar(nombres)
+        })
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth(), placeholder = { Text("Buscar equipo o mercado") },
+            singleLine = true, shape = FormaCampo)
+        Periodos(dias) { dias = it }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(vistas, key = { it.id }) { b -> Boletin(vm, b) { abrir(b.id) } }
+            if (vistas.isEmpty()) item { Text("No hay apuestas.") }
         }
-        Paginador(pagina.coerceAtMost(total), total) { pagina = it }
     }
 }
 
@@ -371,10 +378,8 @@ fun editarBoleto(vm: BetViewModel, b: Boleto, indice: Int) {
 @Composable
 fun DetalleBoleto(vm: BetViewModel, id: Long, editar: () -> Unit) {
     val b = vm.apuestas.boletos.firstOrNull { it.id == id } ?: return
-    var pagina by rememberSaveable { mutableStateOf(1) }
-    val p = paginar(b.selecciones.groupBy { it.eventoId }.values.toList(), pagina, 3)
     Boletin(vm, b, null)
-    p.items.forEach { grupo ->
+    b.selecciones.groupBy { it.eventoId }.values.forEach { grupo ->
         val e = vm.apuestas.eventos[grupo.first().eventoId]
         Tarjeta {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -391,6 +396,5 @@ fun DetalleBoleto(vm: BetViewModel, id: Long, editar: () -> Unit) {
             }
         }
     }
-    Paginador(p.numero, p.total) { pagina = it }
     if (b.nota.isNotBlank()) Text("Nota: ${b.nota}", maxLines = 2)
 }

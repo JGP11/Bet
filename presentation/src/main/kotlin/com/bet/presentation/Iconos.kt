@@ -19,10 +19,10 @@ private fun icono(vararg trazos: String): ImageVector {
 }
 
 // Recortado al boleto, sin márgenes en blanco.
-val LogoBet = ImageVector.Builder(defaultWidth = 56.dp, defaultHeight = 36.dp, viewportWidth = 56f, viewportHeight = 36f)
+fun logoBet(boleto: Color, linea: Color) = ImageVector.Builder(defaultWidth = 56.dp, defaultHeight = 36.dp, viewportWidth = 56f, viewportHeight = 36f)
     .addGroup(translationX = -20f, translationY = -30f)
-    .addPath(addPathNodes("M20,30H76V41A7,7 0,0 0,76 55V66H20V55A7,7 0,0 0,20 41Z"), fill = SolidColor(Color(0xFF3A3D42)))
-    .addPath(addPathNodes("M32,57L43,47L51,52L64,39"), stroke = SolidColor(Color.White), strokeLineWidth = 5f)
+    .addPath(addPathNodes("M20,30H76V41A7,7 0,0 0,76 55V66H20V55A7,7 0,0 0,20 41Z"), fill = SolidColor(boleto))
+    .addPath(addPathNodes("M32,57L43,47L51,52L64,39"), stroke = SolidColor(linea), strokeLineWidth = 5f)
     .clearGroup()
     .build()
 val IconoInicio = icono("M5 12l-2 0l9 -9l9 9l-2 0", "M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7", "M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6")
@@ -44,3 +44,6 @@ val IconoEscudo = icono("M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1
 val IconoAtleta = icono("M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0", "M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2")
 val IconoMercado = icono("M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0")
 val IconoBoletoNuevo = icono("M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2", "M9 10h6", "M12 7v6")
+val IconoGrafico = icono("M4 19l16 0", "M4 15l4 -6l4 2l4 -5l4 4")
+val IconoDinero = icono("M7 9m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z", "M12 14a2 2 0 1 0 4 0a2 2 0 0 0 -4 0", "M17 9v-2a2 2 0 0 0 -2 -2h-10a2 2 0 0 0 -2 2v6a2 2 0 0 0 2 2h2")
+val IconoColor = icono("M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25", "M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M11 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M15 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0")

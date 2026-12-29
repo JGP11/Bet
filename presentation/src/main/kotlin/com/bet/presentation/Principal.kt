@@ -58,7 +58,7 @@ fun Principal(vm: BetViewModel) {
                 Icon(IconoVolver, "Volver")
             }
             if (pestana == "Inicio" && ruta.isEmpty()) {
-                Image(LogoBet, null, Modifier.size(34.dp, 22.dp))
+                Image(logoBet(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary), null, Modifier.size(34.dp, 22.dp))
                 Spacer(Modifier.width(3.dp))
             }
             Text(
@@ -73,6 +73,7 @@ fun Principal(vm: BetViewModel) {
                                         ruta == "detalle" -> r?.cuenta?.nombre.orEmpty()
                     ruta == "historial" -> "Movimientos"
                     ruta == "respaldo" -> "Respaldo"
+                    ruta == "apariencia" -> "Apariencia"
                     ruta == "catalogo" -> tituloCatalogo(vm)
                     else -> "Ajustes"
                 },
@@ -111,7 +112,7 @@ fun Principal(vm: BetViewModel) {
                 Modifier.weight(1f).imePadding().then(
                     // Las listas del catálogo no se desplazan: tienen la paginación fija.
                     if ((ruta == "catalogo" && (vm.listaAbierta != null || vm.deporteAbierto == 0L)) ||
-                        ruta == "todas" || ruta == "historial" || (ruta == "" && pestana == "Registros")) Modifier
+                        ruta == "historial" || (ruta == "" && pestana == "Registros")) Modifier
                     else Modifier.verticalScroll(rememberScrollState())
                 )
                     .padding(start = 20.dp, end = 20.dp, bottom = 20.dp, top = if (pestana == "Inicio") 0.dp else 12.dp),
@@ -120,7 +121,7 @@ fun Principal(vm: BetViewModel) {
                 when {
                     ruta == "apuesta" -> NuevaApuesta(vm) { ruta = ""; pestana = "Registros" }
                     ruta == "boleto" -> DetalleBoleto(vm, boletoId) { ruta = "apuesta" }
-                    pestana == "Inicio" -> Inicio(vm) { boletoId = it; ruta = "boleto" }
+                    pestana == "Inicio" -> Inicio(vm, { boletoId = it; ruta = "boleto" }) { pestana = "Registros" }
                     pestana == "Consultas" -> Text("En construcción.")
                     pestana == "Registros" -> Registros(vm) { boletoId = it; ruta = "boleto" }
                     ruta == "cuentas" -> Cuentas(vm, { vm.abrirCuenta(it); ruta = "detalle" }) { ruta = "todas" }
@@ -128,12 +129,14 @@ fun Principal(vm: BetViewModel) {
                                         ruta == "historial" -> Historial(vm)
                     ruta == "detalle" -> r?.let { Detalle(vm, it) { vm.verHistorial(it.cuenta.id, null); ruta = "historial" } }
                     ruta == "respaldo" -> Respaldo(vm)
+                    ruta == "apariencia" -> Apariencia(vm)
                     ruta == "catalogo" -> Catalogo(vm)
                     else -> {
                         Opcion(IconoCuentas, "Cuentas", "Saldos, depósitos y retiros") { ruta = "cuentas" }
                                                 Opcion(IconoCatalogo, "Catálogo", "Deportes, equipos, mercados y casas") {
                             vm.deporteAbierto = 0; vm.listaAbierta = null; ruta = "catalogo"
                         }
+                        Opcion(IconoColor, "Apariencia", "Color de la app") { ruta = "apariencia" }
                         Opcion(IconoRespaldo, "Respaldo", "Guardar y restaurar tus datos") { ruta = "respaldo" }
                     }
                 }

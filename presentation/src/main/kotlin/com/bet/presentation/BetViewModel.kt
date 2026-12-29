@@ -17,8 +17,14 @@ class BetViewModel(val casos: Casos) : ViewModel() {
     var monedaAbierta by mutableStateOf("")
     private var cuentaHistorial = 0L
     private var pagina = 1
-    private var filas = 6
-    var evolucion by mutableStateOf(listOf<Dinero>()); private set
+    private var filas = 30
+    var evolucion by mutableStateOf(listOf<Punto>()); private set
+    var color by mutableStateOf(casos.color()); private set
+    var verGrafico by mutableStateOf(casos.verGrafico()); private set
+
+    fun aplicarColor(c: Int) { color = c; casos.guardarColor(c) }
+    fun alternarGrafico() { verGrafico = !verGrafico; casos.guardarVerGrafico(verGrafico) }
+    fun cargarMas() { if (historial.items.size >= filas) { filas += 30; hacer {} } }
 
     var fichas by mutableStateOf(listOf<Ficha>()); private set
     var deporteAbierto by mutableStateOf(0L)
@@ -47,8 +53,6 @@ class BetViewModel(val casos: Casos) : ViewModel() {
         historial = Pagina(emptyList(), 1, 1)
         hacer {}
     }
-
-    fun filasHistorial(n: Int) { if (n != filas) { filas = n; hacer {} } }
 
     fun irAPagina(numero: Int) { pagina = numero; hacer {} }
 

@@ -83,20 +83,8 @@ fun Formulario(
 }
 
 
-/** El mismo control para todas las listas. */
+/** Filtro por periodo, igual en todas las listas. */
 @Composable
-fun Paginador(numero: Int, total: Int, ir: (Int) -> Unit) {
-    if (total > 1) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        TextButton({ ir(numero - 1) }, enabled = numero > 1) { Text("Anterior") }
-        Text("Página $numero de $total", fontSize = 13.sp)
-        TextButton({ ir(numero + 1) }, enabled = numero < total) { Text("Siguiente") }
-    }
+fun Periodos(dias: Int, elegir: (Int) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    listOf("7 días" to 7, "30 días" to 30, "Todo" to 0).forEach { (t, d) -> FilterChip(dias == d, { elegir(d) }, { Text(t) }) }
 }
-
-/** Ocupa el espacio libre y dice cuántas filas de ese alto caben. */
-@Composable
-fun ColumnScope.Llenar(alto: Dp, contenido: @Composable ColumnScope.(Int) -> Unit) =
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-        val caben = ((maxHeight + 8.dp) / (alto + 8.dp)).toInt().coerceAtLeast(1)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { contenido(caben) }
-    }

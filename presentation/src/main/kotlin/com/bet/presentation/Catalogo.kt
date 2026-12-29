@@ -1,6 +1,8 @@
 package com.bet.presentation
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -56,32 +58,26 @@ fun Catalogo(vm: BetViewModel) {
 @Composable
 private fun Nombres(vm: BetViewModel, lista: Lista, deporteId: Long) {
     var texto by remember { mutableStateOf("") }
-    var pagina by remember { mutableStateOf(1) }
     var nueva by remember { mutableStateOf(false) }
     val deportes = lista == Lista.DEPORTE
-    var total by remember { mutableStateOf(1) }
-
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(texto, { texto = it; pagina = 1 }, Modifier.weight(1f), placeholder = { Text("Buscar") },
+        OutlinedTextField(texto, { texto = it }, Modifier.weight(1f), placeholder = { Text("Buscar") },
             singleLine = true, shape = FormaCampo)
         FilledIconButton({ nueva = true }) { Icon(IconoNueva, "Agregar") }
     }
-    val alto = if (deportes) 120.dp else 52.dp
-    Llenar(alto) { caben ->
-        val p = buscar(vm.fichas, lista, deporteId, texto, pagina, if (deportes) caben * 2 else caben)
-        total = p.total
-        if (p.items.isEmpty()) Text("No hay nombres.")
-        if (deportes) p.items.chunked(2).forEach { par ->
+    val encontradas = buscar(vm.fichas, lista, deporteId, texto, 1, Int.MAX_VALUE / 2).items
+    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (encontradas.isEmpty()) item { Text("No hay nombres.") }
+        if (deportes) items(encontradas.chunked(2)) { par ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                par.forEach { f -> key(f.id) { Box(Modifier.weight(1f)) { Fila(vm, f) } } }
+                par.forEach { f -> Box(Modifier.weight(1f)) { Fila(vm, f) } }
                 if (par.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        else p.items.forEach { f -> key(f.id) { Fila(vm, f) } }
+        else items(encontradas, key = { it.id }) { Fila(vm, it) }
     }
-    Paginador(pagina.coerceAtMost(total), total) { pagina = it }
     }
     if (nueva) Editor(vm, Ficha(0, lista, texto, deporteId)) { nueva = false }
 }

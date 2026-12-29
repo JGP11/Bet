@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import java.time.Instant
 import java.time.LocalDateTime
+import androidx.compose.runtime.saveable.rememberSaveable
 import java.time.YearMonth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
@@ -153,16 +154,20 @@ fun Calendario(actual: LocalDate, cerrar: () -> Unit, elegir: (LocalDate) -> Uni
 
 @Composable
 fun Historial(vm: BetViewModel) {
+    var dias by rememberSaveable { mutableStateOf(0) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("Todos" to null, "Depósitos" to Movimiento.Tipo.DEPOSITO, "Retiros" to Movimiento.Tipo.RETIRO)
             .forEach { (nombre, tipo) -> FilterChip(vm.filtro == tipo, { vm.verHistorial(vm.cuentaAbierta, tipo) }, { Text(nombre) }) }
     }
-    Llenar(68.dp) { caben ->
-        LaunchedEffect(caben) { vm.filasHistorial(caben) }
-        vm.historial.items.forEach { m -> key(m.id) { Box(Modifier.height(68.dp)) { Linea(vm, m) } } }
-        if (vm.historial.items.isEmpty()) Text("No hay movimientos.")
+    Periodos(dias) { dias = it }
+    val hoy = LocalDate.now()
+    val visibles = vm.historial.items.filter { enPeriodo(it.fecha?.toLocalDate(), dias, hoy) }
+    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(visibles, key = { it.id }) { Linea(vm, it) }
+        if (visibles.isEmpty()) item { Text("No hay movimientos.") }
+        // Al llegar al final se piden más.
+        item(key = "fin-${vm.historial.items.size}") { LaunchedEffect(Unit) { vm.cargarMas() } }
     }
-    Paginador(vm.historial.numero, vm.historial.total) { vm.irAPagina(it) }
     }
 }

@@ -5,33 +5,40 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bet.domain.Casos
 
-private val Grafito = Color(0xFF3A3D42)
+val Grafito = Color(0xFF3A3D42)
 private val Fondo = Color(0xFFF4F5F7)
 private val Plata = Color(0xFFD5D7DB)
+private val Texto = Color(0xFF2B2E33)
 
-private val Colores = lightColorScheme(
-    primary = Grafito, onPrimary = Color.White,
-    secondaryContainer = Plata, onSecondaryContainer = Grafito,
-    background = Fondo, onBackground = Grafito,
-    surface = Color.White, onSurface = Grafito, onSurfaceVariant = Grafito,
+/** Texto claro u oscuro según el color, para que siempre se lea. */
+fun sobre(c: Color) = if (c.luminance() > 0.4f) Texto else Color.White
+
+private fun colores(principal: Color) = lightColorScheme(
+    primary = principal, onPrimary = sobre(principal),
+    secondaryContainer = Plata, onSecondaryContainer = Texto,
+    background = Fondo, onBackground = Texto,
+    surface = Color.White, onSurface = Texto, onSurfaceVariant = Texto,
     surfaceContainerLow = Color.White, surfaceContainer = Color.White,
     surfaceContainerHigh = Color.White, surfaceContainerHighest = Color.White,
     outline = Plata, outlineVariant = Plata,
 )
 
 @Composable
-fun BetApp(casos: Casos) = MaterialTheme(colorScheme = Colores) {
+fun BetApp(casos: Casos) {
     val vm = viewModel { BetViewModel(casos) }
-    Surface(Modifier.fillMaxSize(), color = Fondo) {
-        if (vm.abierto) Principal(vm) else Bloqueo(vm)
-        vm.aviso?.let {
-            AlertDialog(
-                onDismissRequest = { vm.aviso = null }, text = { Text(it) },
-                confirmButton = { TextButton({ vm.aviso = null }) { Text("Entendido") } },
-            )
+    MaterialTheme(colorScheme = colores(if (vm.color == 0) Grafito else Color(vm.color))) {
+        Surface(Modifier.fillMaxSize(), color = Fondo) {
+            if (vm.abierto) Principal(vm) else Bloqueo(vm)
+            vm.aviso?.let {
+                AlertDialog(
+                    onDismissRequest = { vm.aviso = null }, text = { Text(it) },
+                    confirmButton = { TextButton({ vm.aviso = null }) { Text("Entendido") } },
+                )
+            }
         }
     }
 }

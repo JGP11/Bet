@@ -43,4 +43,4 @@ val IconoTrofeo = icono("M8 21h8", "M12 17v4", "M7 4h10", "M17 4v8a5 5 0 0 1 -10
 val IconoEscudo = icono("M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3")
 val IconoAtleta = icono("M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0", "M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2")
 val IconoMercado = icono("M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0")
-val IconoBoletoNuevo = icono("M19 12v-5a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v3a2 2 0 0 1 0 4v3a2 2 0 0 0 2 2h7", "M16 19h6", "M19 16v6")
+val IconoBoletoNuevo = icono("M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2", "M9 10h6", "M12 7v6")

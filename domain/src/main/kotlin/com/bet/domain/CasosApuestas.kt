@@ -67,3 +67,20 @@ class VerApuestas(private val repo: Repositorio) {
         repo.eventos().associateBy { it.id },
     )
 }
+
+/** Saldo al cierre de cada día con actividad, para el gráfico. */
+class VerEvolucion(private val repo: Repositorio) {
+    suspend operator fun invoke(cuentaId: Long, moneda: String): List<Dinero> {
+        val cambios = repo.movimientos()
+            .filter { it.cuentaId == cuentaId && it.moneda == moneda }
+            .map { it.fecha?.toLocalDate() to (if (it.tipo == Movimiento.Tipo.DEPOSITO) it.monto.centimos else -it.monto.centimos) } +
+            repo.boletos()
+                .filter { it.cuentaId == cuentaId && it.moneda == moneda && !it.eliminado }
+                .map { it.creado?.toLocalDate() to ((it.retorno()?.centimos ?: 0) - it.montoPropio().centimos) }
+        var total = 0L
+        return cambios.groupBy { it.first ?: java.time.LocalDate.MIN }.toSortedMap().values.map { dia ->
+            total += dia.sumOf { it.second }
+            Dinero(total)
+        }
+    }
+}

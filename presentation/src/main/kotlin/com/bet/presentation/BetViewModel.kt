@@ -17,6 +17,8 @@ class BetViewModel(val casos: Casos) : ViewModel() {
     var monedaAbierta by mutableStateOf("")
     private var cuentaHistorial = 0L
     private var pagina = 1
+    private var filas = 6
+    var evolucion by mutableStateOf(listOf<Dinero>()); private set
 
     var fichas by mutableStateOf(listOf<Ficha>()); private set
     var deporteAbierto by mutableStateOf(0L)
@@ -46,6 +48,8 @@ class BetViewModel(val casos: Casos) : ViewModel() {
         hacer {}
     }
 
+    fun filasHistorial(n: Int) { if (n != filas) { filas = n; hacer {} } }
+
     fun irAPagina(numero: Int) { pagina = numero; hacer {} }
 
     /** Ejecuta, recarga y muestra el error si lo hay. */
@@ -56,8 +60,11 @@ class BetViewModel(val casos: Casos) : ViewModel() {
                 cuentas = casos.verCuentas()
                 fichas = casos.catalogo.ver()
                 apuestas = casos.verApuestas()
-                if (cuentaHistorial != 0L) historial = casos.verHistorial(cuentaHistorial, monedaAbierta, filtro, pagina)
+                if (cuentaHistorial != 0L) historial = casos.verHistorial(cuentaHistorial, monedaAbierta, filtro, pagina, filas)
                 dias = casos.diasSinRespaldo()
+                val inicio = cuentas.firstOrNull { it.enInicio }
+                evolucion = inicio?.billeteras?.firstOrNull { it.enInicio }
+                    ?.let { casos.verEvolucion(inicio!!.cuenta.id, it.moneda) }.orEmpty()
                 alTerminar()
             } catch (e: Exception) {
                 aviso = e.message ?: "No se pudo completar"

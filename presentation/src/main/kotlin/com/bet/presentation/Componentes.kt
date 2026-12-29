@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.bet.domain.*
 import java.time.LocalDate
@@ -91,3 +92,11 @@ fun Paginador(numero: Int, total: Int, ir: (Int) -> Unit) {
         TextButton({ ir(numero + 1) }, enabled = numero < total) { Text("Siguiente") }
     }
 }
+
+/** Ocupa el espacio libre y dice cuántas filas de ese alto caben. */
+@Composable
+fun ColumnScope.Llenar(alto: Dp, contenido: @Composable ColumnScope.(Int) -> Unit) =
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val caben = ((maxHeight + 8.dp) / (alto + 8.dp)).toInt().coerceAtLeast(1)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { contenido(caben) }
+    }

@@ -34,10 +34,10 @@ class VerCuentas(private val repo: Repositorio, private val prefs: Preferencias)
 }
 
 class VerHistorial(private val repo: Repositorio) {
-    suspend operator fun invoke(cuentaId: Long, moneda: String, tipo: Movimiento.Tipo?, pagina: Int): Pagina<Movimiento> {
-        val total = paginas(repo.contar(cuentaId, moneda, tipo), 6)
+    suspend operator fun invoke(cuentaId: Long, moneda: String, tipo: Movimiento.Tipo?, pagina: Int, tamano: Int = 6): Pagina<Movimiento> {
+        val total = paginas(repo.contar(cuentaId, moneda, tipo), tamano)
         val n = pagina.coerceIn(1, total)
-        return Pagina(repo.movimientos(cuentaId, moneda, tipo, 6, (n - 1) * 6), n, total)
+        return Pagina(repo.movimientos(cuentaId, moneda, tipo, tamano, (n - 1) * tamano), n, total)
     }
 }
 

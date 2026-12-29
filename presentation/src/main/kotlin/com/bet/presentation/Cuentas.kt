@@ -47,9 +47,15 @@ fun Cuentas(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
 @Composable
 fun TodasCuentas(vm: BetViewModel, abrir: (Long) -> Unit) {
     var pagina by rememberSaveable { mutableStateOf(1) }
-    val p = paginar(vm.cuentas, pagina, 5)
-    p.items.forEach { r -> FilaCuenta(r, abrir) }
-    Paginador(p.numero, p.total) { pagina = it }
+    var total by remember { mutableStateOf(1) }
+    Column(Modifier.fillMaxSize()) {
+        Llenar(84.dp) { caben ->
+            val p = paginar(vm.cuentas, pagina, caben)
+            total = p.total
+            p.items.forEach { r -> Box(Modifier.height(84.dp)) { FilaCuenta(r, abrir) } }
+        }
+        Paginador(pagina.coerceAtMost(total), total) { pagina = it }
+    }
 }
 
 @Composable

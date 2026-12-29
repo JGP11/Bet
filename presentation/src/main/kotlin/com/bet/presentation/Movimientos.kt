@@ -153,14 +153,16 @@ fun Calendario(actual: LocalDate, cerrar: () -> Unit, elegir: (LocalDate) -> Uni
 
 @Composable
 fun Historial(vm: BetViewModel) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("Todos" to null, "Depósitos" to Movimiento.Tipo.DEPOSITO, "Retiros" to Movimiento.Tipo.RETIRO)
             .forEach { (nombre, tipo) -> FilterChip(vm.filtro == tipo, { vm.verHistorial(vm.cuentaAbierta, tipo) }, { Text(nombre) }) }
     }
-    vm.historial.items.groupBy { it.fecha?.format(formatoMes).orEmpty() }.forEach { (mes, lista) ->
-        Text(mes.replaceFirstChar { it.uppercase() }, fontSize = 13.sp)
-        lista.forEach { m -> key(m.id) { Linea(vm, m) } }
+    Llenar(68.dp) { caben ->
+        LaunchedEffect(caben) { vm.filasHistorial(caben) }
+        vm.historial.items.forEach { m -> key(m.id) { Box(Modifier.height(68.dp)) { Linea(vm, m) } } }
+        if (vm.historial.items.isEmpty()) Text("No hay movimientos.")
     }
-    if (vm.historial.items.isEmpty()) Text("No hay movimientos.")
     Paginador(vm.historial.numero, vm.historial.total) { vm.irAPagina(it) }
+    }
 }

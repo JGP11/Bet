@@ -110,7 +110,8 @@ fun Principal(vm: BetViewModel) {
             Column(
                 Modifier.weight(1f).imePadding().then(
                     // Las listas del catálogo no se desplazan: tienen la paginación fija.
-                    if (ruta == "catalogo" && (vm.listaAbierta != null || vm.deporteAbierto == 0L)) Modifier
+                    if ((ruta == "catalogo" && (vm.listaAbierta != null || vm.deporteAbierto == 0L)) ||
+                        ruta == "todas" || ruta == "historial" || (ruta == "" && pestana == "Registros")) Modifier
                     else Modifier.verticalScroll(rememberScrollState())
                 )
                     .padding(start = 20.dp, end = 20.dp, bottom = 20.dp, top = if (pestana == "Inicio") 0.dp else 12.dp),
@@ -119,7 +120,7 @@ fun Principal(vm: BetViewModel) {
                 when {
                     ruta == "apuesta" -> NuevaApuesta(vm) { ruta = ""; pestana = "Registros" }
                     ruta == "boleto" -> DetalleBoleto(vm, boletoId) { ruta = "apuesta" }
-                    pestana == "Inicio" -> Inicio(vm)
+                    pestana == "Inicio" -> Inicio(vm) { boletoId = it; ruta = "boleto" }
                     pestana == "Consultas" -> Text("En construcción.")
                     pestana == "Registros" -> Registros(vm) { boletoId = it; ruta = "boleto" }
                     ruta == "cuentas" -> Cuentas(vm, { vm.abrirCuenta(it); ruta = "detalle" }) { ruta = "todas" }
@@ -153,8 +154,8 @@ fun Principal(vm: BetViewModel) {
                     ruta = "apuesta"
                 },
                 icon = {
-                    Surface(shape = FormaCampo, color = MaterialTheme.colorScheme.primary) {
-                        Icon(IconoBoletoNuevo, "Nueva apuesta", Modifier.padding(8.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                    Surface(Modifier.size(52.dp), shape = FormaCampo, color = MaterialTheme.colorScheme.primary) {
+                        Icon(IconoBoletoNuevo, "Nueva apuesta", Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.onPrimary)
                     }
                 },
             )

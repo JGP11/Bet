@@ -8,7 +8,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bet.domain.*
@@ -59,11 +58,8 @@ private fun Nombres(vm: BetViewModel, lista: Lista, deporteId: Long) {
     var texto by remember { mutableStateOf("") }
     var pagina by remember { mutableStateOf(1) }
     var nueva by remember { mutableStateOf(false) }
-    // Las filas que caben en esta pantalla; la paginación queda fija abajo.
-    val alto = LocalConfiguration.current.screenHeightDp
     val deportes = lista == Lista.DEPORTE
-    val caben = if (deportes) ((alto - 300) / 128).coerceIn(2, 6) * 2 else ((alto - 320) / 60).coerceIn(4, 14)
-    val p = buscar(vm.fichas, lista, deporteId, texto, pagina, caben)
+    var total by remember { mutableStateOf(1) }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
@@ -72,7 +68,10 @@ private fun Nombres(vm: BetViewModel, lista: Lista, deporteId: Long) {
             singleLine = true, shape = FormaCampo)
         FilledIconButton({ nueva = true }) { Icon(IconoNueva, "Agregar") }
     }
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val alto = if (deportes) 120.dp else 52.dp
+    Llenar(alto) { caben ->
+        val p = buscar(vm.fichas, lista, deporteId, texto, pagina, if (deportes) caben * 2 else caben)
+        total = p.total
         if (p.items.isEmpty()) Text("No hay nombres.")
         if (deportes) p.items.chunked(2).forEach { par ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -82,7 +81,7 @@ private fun Nombres(vm: BetViewModel, lista: Lista, deporteId: Long) {
         }
         else p.items.forEach { f -> key(f.id) { Fila(vm, f) } }
     }
-    Paginador(p.numero, p.total) { pagina = it }
+    Paginador(pagina.coerceAtMost(total), total) { pagina = it }
     }
     if (nueva) Editor(vm, Ficha(0, lista, texto, deporteId)) { nueva = false }
 }

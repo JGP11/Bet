@@ -315,10 +315,10 @@ private fun Boletin(vm: BetViewModel, b: Boleto, alTocar: (() -> Unit)?) {
     val n = b.selecciones.size
     val tipo = if (n == 1) "Simple" else if (b.selecciones.map { it.eventoId }.distinct().size == 1) "Partido" else "Comb."
     Surface(
-        Modifier.fillMaxWidth().then(if (alTocar != null) Modifier.clickable(onClick = alTocar) else Modifier),
+        Modifier.fillMaxWidth().height(112.dp).then(if (alTocar != null) Modifier.clickable(onClick = alTocar) else Modifier),
         shape = FormaCampo, color = MaterialTheme.colorScheme.surface,
     ) {
-        Row(Modifier.height(IntrinsicSize.Min)) {
+        Row(Modifier.fillMaxHeight()) {
             Column(
                 Modifier.width(64.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary),
                 Arrangement.Center, Alignment.CenterHorizontally,
@@ -348,10 +348,16 @@ private fun Boletin(vm: BetViewModel, b: Boleto, alTocar: (() -> Unit)?) {
 @Composable
 fun Registros(vm: BetViewModel, abrir: (Long) -> Unit) {
     var pagina by rememberSaveable { mutableStateOf(1) }
-    val p = paginar(vm.apuestas.boletos, pagina, 5)
-    if (p.items.isEmpty()) Text("Aún no hay apuestas.")
-    p.items.forEach { b -> Boletin(vm, b) { abrir(b.id) } }
-    Paginador(p.numero, p.total) { pagina = it }
+    var total by remember { mutableStateOf(1) }
+    Column(Modifier.fillMaxSize()) {
+        Llenar(112.dp) { caben ->
+            val p = paginar(vm.apuestas.boletos, pagina, caben)
+            total = p.total
+            if (p.items.isEmpty()) Text("Aún no hay apuestas.")
+            p.items.forEach { b -> Boletin(vm, b) { abrir(b.id) } }
+        }
+        Paginador(pagina.coerceAtMost(total), total) { pagina = it }
+    }
 }
 
 /** Abre el formulario con los datos del boleto; indice >= 0 edita solo esa selección. */

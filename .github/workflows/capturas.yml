@@ -1,0 +1,43 @@
+name: Capturas
+on:
+  push:
+    branches: ["diseno/**"]
+permissions:
+  contents: write
+concurrency:
+  group: capturas-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capturar:
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 9.9.4
+      - name: Generar captura de Inicio
+        run: gradle :presentation:recordPaparazziDebug --stacktrace
+      - name: Localizar PNG generado
+        run: |
+          find presentation/src/test/snapshots -name '*.png' -print
+          mkdir -p capturas
+          PNG=$(find presentation/src/test/snapshots -name '*.png' | head -n 1)
+          test -n "$PNG"
+          cp "$PNG" capturas/inicio-lucide.png
+          ls -la capturas
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captura-inicio
+          path: capturas/inicio-lucide.png
+      - name: Guardar captura en la rama
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add capturas/inicio-lucide.png presentation/src/test/snapshots
+          git diff --cached --quiet || git commit -m "captura de Inicio con Paparazzi [skip ci]"
+          git push

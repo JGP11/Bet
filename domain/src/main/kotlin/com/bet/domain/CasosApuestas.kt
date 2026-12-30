@@ -80,7 +80,9 @@ class VerEvolucion(private val repo: Repositorio) {
                 .filter { it.cuentaId == cuentaId && it.moneda == moneda && !it.eliminado }
                 .map { it.creado to ((it.retorno()?.centimos ?: 0) - it.montoPropio().centimos) }
         val orden = cambios.sortedBy { it.first }
-        val inicio = orden.firstOrNull()?.first?.toLocalDate() ?: return emptyList()
+        // Los cambios sin fecha quedan primeros al ordenar; se ubican en la
+        // primera fecha conocida en vez de descartar toda la serie.
+        val inicio = orden.firstNotNullOfOrNull { it.first }?.toLocalDate() ?: return emptyList()
         var total = 0L
         return listOf(Punto(inicio, Dinero(0))) + orden.map { (fecha, c) ->
             total += c

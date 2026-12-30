@@ -1,5 +1,7 @@
 package com.bet.domain
 
+import java.time.LocalDateTime
+
 data class Billetera(val moneda: String, val saldo: Dinero, val ultimos: List<Movimiento>, val enInicio: Boolean)
 data class ResumenCuenta(val cuenta: Cuenta, val billeteras: List<Billetera>, val enInicio: Boolean)
 data class Pagina<T>(val items: List<T>, val numero: Int, val total: Int)
@@ -91,7 +93,7 @@ class GuardarMovimiento(private val repo: Repositorio) {
             repo.boletos(), movimiento.moneda)
         val retiroNuevo = movimiento.id == 0L && movimiento.tipo == Movimiento.Tipo.RETIRO
         require(!retiroNuevo || despues.centimos >= 0) { "No puedes retirar más que el saldo" }
-        repo.guardar(movimiento.copy(nota = movimiento.nota.trim()))
+        repo.guardar(movimiento.copy(nota = movimiento.nota.trim(), fecha = movimiento.fecha ?: LocalDateTime.now()))
         return despues.centimos < 0
     }
 }

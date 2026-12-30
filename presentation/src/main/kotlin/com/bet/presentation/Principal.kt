@@ -161,6 +161,7 @@ fun Principal(vm: BetViewModel) {
                         Icon(IconoBoletoNuevo, "Nueva apuesta", Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.onPrimary)
                     }
                 },
+                label = { Text("Nueva") },
             )
             ir("Consultas", IconoConsultas)
             ir("Ajustes", IconoAjustes)

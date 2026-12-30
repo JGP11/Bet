@@ -10,14 +10,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bet.domain.Casos
 
 val Grafito = Color(0xFF3A3D42)
-private val Fondo = Color(0xFFF4F5F7)
+internal val Fondo = Color(0xFFF4F5F7)
 private val Plata = Color(0xFFD5D7DB)
 private val Texto = Color(0xFF2B2E33)
 
 /** Texto claro u oscuro según el color, para que siempre se lea. */
 fun sobre(c: Color) = if (c.luminance() > 0.4f) Texto else Color.White
 
-private fun colores(principal: Color) = lightColorScheme(
+internal fun colores(principal: Color) = lightColorScheme(
     primary = principal, onPrimary = sobre(principal),
     secondaryContainer = Plata, onSecondaryContainer = Texto,
     background = Fondo, onBackground = Texto,

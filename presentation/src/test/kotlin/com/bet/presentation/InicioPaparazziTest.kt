@@ -1,0 +1,111 @@
+package com.bet.presentation
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import org.junit.Rule
+import org.junit.Test
+import com.bet.domain.*
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+// Datos de ejemplo para capturas: depósito de 237,00 y una apuesta de 20,00
+// a cuota 2.25, así el saldo de Inicio queda en 217,00.
+private val cuentaEjemplo = Cuenta(1, "Casa principal", listOf("USD"))
+private val depositoEjemplo = Movimiento(
+    cuentaId = 1, tipo = Movimiento.Tipo.DEPOSITO, monto = Dinero(23700),
+    id = 1, fecha = LocalDateTime.of(2026, 12, 1, 12, 0), moneda = "USD",
+)
+private val boletoEjemplo = Boleto(
+    id = 1, cuentaId = 1, monto = Dinero(2000), cuotaTotal = BigDecimal("2.25"),
+    selecciones = listOf(
+        Seleccion(1, 1, Mercado(1), Objetivo.Visitante, BigDecimal("2.25"))
+    ),
+    moneda = "USD", creado = LocalDateTime.of(2026, 12, 28, 12, 0),
+)
+private val eventoEjemplo = Evento(
+    id = 1, competicionId = 1, fecha = LocalDate.of(2026, 12, 28),
+    localId = 10, visitanteId = 11,
+)
+private val fichasEjemplo = listOf(
+    Ficha(10, Lista.PARTICIPANTE, "Real Madrid"),
+    Ficha(11, Lista.PARTICIPANTE, "Barcelona"),
+)
+
+private class RepoEjemplo : Repositorio {
+    override suspend fun cuentas() = listOf(cuentaEjemplo)
+    override suspend fun movimientos() = listOf(depositoEjemplo)
+    override suspend fun movimientos(cuentaId: Long, moneda: String, tipo: Movimiento.Tipo?, limite: Int, desde: Int) =
+        listOf(depositoEjemplo)
+    override suspend fun contar(cuentaId: Long, moneda: String, tipo: Movimiento.Tipo?) = 1
+    override suspend fun movimiento(id: Long) = depositoEjemplo
+    override suspend fun totales() = listOf(depositoEjemplo)
+    override suspend fun guardar(cuenta: Cuenta) {}
+    override suspend fun borrar(cuenta: Cuenta) {}
+    override suspend fun guardar(movimiento: Movimiento) {}
+    override suspend fun borrar(movimiento: Movimiento) {}
+    override suspend fun boletos() = listOf(boletoEjemplo)
+    override suspend fun eventos() = listOf(eventoEjemplo)
+    override suspend fun guardarApuesta(boleto: Boleto, eventosNuevos: List<Evento>) {}
+    override suspend fun exportar() = ""
+    override suspend fun importar(texto: String) {}
+}
+
+private class AccesoEjemplo : Acceso {
+    override fun hayPin() = true
+    override suspend fun crear(pin: String) = ""
+    override suspend fun verificar(pin: String) = true
+    override suspend fun codigoValido(codigo: String) = true
+    override fun fallos() = 0
+    override fun bloqueadoHasta() = 0L
+    override fun guardarIntentos(fallos: Int, hasta: Long) {}
+    override fun diasSinRespaldo(): Long? = null
+    override fun respaldado() {}
+}
+
+private class PrefsEjemplo : Preferencias {
+    override fun cuentaInicio() = 1L
+    override fun monedaInicio() = "USD"
+    override fun elegirInicio(cuentaId: Long, moneda: String) {}
+}
+
+private class CatalogoEjemplo : CatalogoRepositorio {
+    override suspend fun fichas() = fichasEjemplo
+    override suspend fun aplicar(guardar: List<Ficha>, borrar: List<Long>, reemplazos: Map<Long, Long>) {}
+    override suspend fun usadas() = emptySet<Long>()
+}
+
+class InicioPaparazziTest {
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6)
+
+    @Test
+    fun inicio() {
+        val vm = BetViewModel(Casos(RepoEjemplo(), AccesoEjemplo(), PrefsEjemplo(), CatalogoEjemplo()))
+        // Estado ya cargado, el mismo que producirían los datos de ejemplo.
+        vm.cuentas = listOf(
+            ResumenCuenta(
+                cuentaEjemplo,
+                listOf(Billetera("USD", Dinero(21700), listOf(depositoEjemplo), enInicio = true)),
+                enInicio = true,
+            )
+        )
+        vm.fichas = fichasEjemplo
+        vm.apuestas = Apuestas(listOf(boletoEjemplo), mapOf(1L to eventoEjemplo))
+        vm.evolucion = listOf(
+            Punto(LocalDate.of(2026, 12, 1), Dinero(23700)),
+            Punto(LocalDate.of(2026, 12, 28), Dinero(21700)),
+        )
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    Principal(vm)
+                }
+            }
+        }
+    }
+}

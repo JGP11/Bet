@@ -9,7 +9,7 @@ import kotlinx.coroutines.launch
 class BetViewModel(val casos: Casos) : ViewModel() {
     var abierto by mutableStateOf(false)
     var aviso by mutableStateOf<String?>(null)
-    var cuentas by mutableStateOf(listOf<ResumenCuenta>()); private set
+    var cuentas by mutableStateOf(listOf<ResumenCuenta>()); internal set
     var historial by mutableStateOf(Pagina<Movimiento>(emptyList(), 1, 1)); private set
     var filtro by mutableStateOf<Movimiento.Tipo?>(null); private set
     var dias by mutableStateOf(casos.diasSinRespaldo()); private set
@@ -18,7 +18,7 @@ class BetViewModel(val casos: Casos) : ViewModel() {
     private var cuentaHistorial = 0L
     private var pagina = 1
     private var filas = 30
-    var evolucion by mutableStateOf(listOf<Punto>()); private set
+    var evolucion by mutableStateOf(listOf<Punto>()); internal set
     var color by mutableStateOf(casos.color()); private set
     var verGrafico by mutableStateOf(casos.verGrafico()); private set
 
@@ -26,7 +26,7 @@ class BetViewModel(val casos: Casos) : ViewModel() {
     fun alternarGrafico() { verGrafico = !verGrafico; casos.guardarVerGrafico(verGrafico) }
     fun cargarMas() { if (historial.items.size >= filas) { filas += 30; hacer {} } }
 
-    var fichas by mutableStateOf(listOf<Ficha>()); private set
+    var fichas by mutableStateOf(listOf<Ficha>()); internal set
     var deporteAbierto by mutableStateOf(0L)
     var listaAbierta by mutableStateOf<Lista?>(null)
 
@@ -37,7 +37,7 @@ class BetViewModel(val casos: Casos) : ViewModel() {
         else -> false
     }
 
-    var apuestas by mutableStateOf(Apuestas(emptyList(), emptyMap())); private set
+    var apuestas by mutableStateOf(Apuestas(emptyList(), emptyMap())); internal set
     var formulario by mutableStateOf(Borrador())
 
     init { hacer {} }

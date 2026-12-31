@@ -36,6 +36,18 @@ val SEPARACION = 4.dp
 /** Alto estándar de tarjetas y filas de lista; solo el ticket (112dp) es más grande. */
 val AltoEstandar = 80.dp
 
+/** Medidas de formulario acordadas: campos y botón de 52dp, mismo radio de 12dp. */
+val AltoCampo = 52.dp
+val FormaFormulario = RoundedCornerShape(12.dp)
+
+/** Campo de formulario homogéneo: 52dp de alto, radio 12dp, texto guía dentro. */
+@Composable
+fun CampoFormulario(valor: String, cambiar: (String) -> Unit, guia: String, modifier: Modifier = Modifier) =
+    OutlinedTextField(
+        valor, cambiar, modifier.height(AltoCampo),
+        placeholder = { Text(guia) }, singleLine = true, shape = FormaFormulario,
+    )
+
 @Composable
 fun Tarjeta(oscura: Boolean = false, alto: Dp? = AltoEstandar, alTocar: (() -> Unit)? = null, contenido: @Composable ColumnScope.() -> Unit) = Card(
     Modifier.fillMaxWidth().then(if (alto != null) Modifier.height(alto) else Modifier)
@@ -113,20 +125,21 @@ fun Periodos(dias: Int, elegir: (Int) -> Unit) = Row(horizontalArrangement = Arr
 @Composable
 fun TiposDeporte(elegido: TipoEvento?, habilitado: Boolean = true, elegir: (TipoEvento) -> Unit) {
     Surface(
-        Modifier.fillMaxWidth().graphicsLayer(alpha = if (habilitado) 1f else 0.5f),
+        Modifier.fillMaxWidth().height(48.dp).graphicsLayer(alpha = if (habilitado) 1f else 0.5f),
         shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        // Pista gris neutra de la paleta (secondaryContainer = plata), sin lila.
+        color = MaterialTheme.colorScheme.secondaryContainer,
     ) {
-        Row(Modifier.padding(4.dp)) {
+        Row(Modifier.padding(3.dp)) {
             listOf(
                 TipoEvento.ENFRENTAMIENTO to "Enfrentamiento",
                 TipoEvento.VARIOS_PARTICIPANTES to "Varios participantes",
             ).forEach { (tipo, nombre) ->
                 val activa = elegido == tipo
                 val tinte = if (activa) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 Surface(
-                    Modifier.weight(1f).height(48.dp)
+                    Modifier.weight(1f).fillMaxHeight()
                         .semantics { contentDescription = nombre; selected = activa }
                         .clickable(enabled = habilitado) { elegir(tipo) },
                     shape = RoundedCornerShape(999.dp),
@@ -134,9 +147,9 @@ fun TiposDeporte(elegido: TipoEvento?, habilitado: Boolean = true, elegir: (Tipo
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         if (tipo == TipoEvento.ENFRENTAMIENTO) Row {
-                            Icon(IconoBandera, null, Modifier.size(26.dp), tint = tinte)
-                            Icon(IconoBandera, null, Modifier.size(26.dp).graphicsLayer(scaleX = -1f), tint = tinte)
-                        } else Icon(IconoParticipantes, null, Modifier.size(26.dp), tint = tinte)
+                            Icon(IconoBandera, null, Modifier.size(22.dp), tint = tinte)
+                            Icon(IconoBandera, null, Modifier.size(22.dp).graphicsLayer(scaleX = -1f), tint = tinte)
+                        } else Icon(IconoParticipantes, null, Modifier.size(22.dp), tint = tinte)
                     }
                 }
             }

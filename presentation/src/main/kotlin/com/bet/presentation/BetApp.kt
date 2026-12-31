@@ -27,7 +27,7 @@ internal fun colores(principal: Color) = lightColorScheme(
     primary = principal, onPrimary = sobre(principal),
     secondaryContainer = Plata, onSecondaryContainer = Texto,
     background = Fondo, onBackground = Texto,
-    surface = Color.White, onSurface = Texto, onSurfaceVariant = Texto,
+    surface = Color.White, onSurface = Texto, surfaceVariant = Plata, onSurfaceVariant = Texto,
     surfaceContainerLow = Color.White, surfaceContainer = Color.White,
     surfaceContainerHigh = Color.White, surfaceContainerHighest = Color.White,
     outline = Plata, outlineVariant = Plata,

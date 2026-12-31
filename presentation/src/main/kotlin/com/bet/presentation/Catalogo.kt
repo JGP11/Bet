@@ -4,12 +4,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bet.domain.*
@@ -148,12 +148,13 @@ private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
         return
     }
     var f by remember { mutableStateOf(base) }
-    AlertDialog(
-        onDismissRequest = cerrar,
-        title = { Text(if (base.id == 0L) "Agregar" else "Editar") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(f.nombre, { f = f.copy(nombre = it.take(60)) }, label = { Text("Nombre") }, singleLine = true)
+    // Modal compacto: padding 18dp, título 20sp, separaciones 12dp,
+    // sin sobrar por abajo.
+    Dialog(onDismissRequest = cerrar) {
+        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(if (base.id == 0L) "Agregar" else "Editar", fontSize = 20.sp)
+                CampoFormulario(f.nombre, { f = f.copy(nombre = it.take(60)) }, "Nombre", Modifier.fillMaxWidth())
                 if (f.lista == Lista.DEPORTE) {
                     // El tipo no cambia cuando el deporte ya existe.
                     TiposDeporte(f.tipoEvento, habilitado = base.id == 0L) { f = f.copy(tipoEvento = it) }
@@ -162,11 +163,13 @@ private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
                     Marca("Usa línea", f.usaLinea) { f = f.copy(usaLinea = it) }
                     Marca("Es de jugador", f.esDeJugador) { f = f.copy(esDeJugador = it) }
                 }
+                Row(Modifier.fillMaxWidth(), Arrangement.End) {
+                    TextButton(cerrar) { Text("Cancelar") }
+                    TextButton({ vm.hacer(cerrar) { vm.casos.catalogo.guardar(f) } }) { Text("Guardar") }
+                }
             }
-        },
-        confirmButton = { TextButton({ vm.hacer(cerrar) { vm.casos.catalogo.guardar(f) } }) { Text("Guardar") } },
-        dismissButton = { TextButton(cerrar) { Text("Cancelar") } },
-    )
+        }
+    }
 }
 
 /**
@@ -185,22 +188,18 @@ private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
     val visibles = comps.filter { normalizar(texto) in normalizar(it.nombre) }
     ModalBottomSheet(onDismissRequest = cerrar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(if (base.id == 0L) "Agregar equipo" else "Editar equipo", fontSize = 22.sp)
-            OutlinedTextField(
-                f.nombre, { f = f.copy(nombre = it.take(60)) },
-                Modifier.fillMaxWidth(), label = { Text("Nombre") }, singleLine = true,
-            )
-            OutlinedTextField(
-                texto, { texto = it }, Modifier.fillMaxWidth(),
-                placeholder = { Text("Buscar competición") }, singleLine = true, shape = FormaCampo,
-            )
-            Text(
-                if (f.competiciones.size == 1) "1 seleccionada" else "${f.competiciones.size} seleccionadas",
-                Modifier.fillMaxWidth(), fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            )
+            Text(if (base.id == 0L) "Agregar equipo" else "Editar equipo", fontSize = 20.sp)
+            CampoFormulario(f.nombre, { f = f.copy(nombre = it.take(60)) }, "Nombre", Modifier.fillMaxWidth())
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                CampoFormulario(texto, { texto = it }, "Buscar competición", Modifier.fillMaxWidth())
+                Text(
+                    if (f.competiciones.size == 1) "1 seleccionada" else "${f.competiciones.size} seleccionadas",
+                    Modifier.fillMaxWidth(), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                )
+            }
             // Alto según contenido; con muchas competiciones crece hasta
             // este máximo y la lista se desplaza.
             LazyColumn(Modifier.heightIn(max = 300.dp)) {
@@ -208,9 +207,9 @@ private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
                 items(visibles, key = { it.id }) { c ->
                     val marcada = c.id in f.competiciones
                     Row(
-                        Modifier.fillMaxWidth().clickable {
+                        Modifier.fillMaxWidth().height(48.dp).clickable {
                             f = f.copy(competiciones = if (marcada) f.competiciones - c.id else f.competiciones + c.id)
-                        }.padding(vertical = 4.dp),
+                        },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(c.nombre, Modifier.weight(1f), fontSize = 16.sp)
@@ -224,10 +223,7 @@ private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedTextField(
-                    nombreNueva, { nombreNueva = it.take(60) }, Modifier.weight(1f),
-                    label = { Text("Nueva competición") }, singleLine = true,
-                )
+                CampoFormulario(nombreNueva, { nombreNueva = it.take(60) }, "Nueva competición", Modifier.weight(1f))
                 Button({
                     val nombre = nombreNueva.trim()
                     if (nombre.isNotEmpty()) vm.hacer {
@@ -244,7 +240,7 @@ private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
                         nombreNueva = ""
                         creando = false
                     }
-                }) { Text("Agregar") }
+                }, Modifier.height(AltoCampo), shape = FormaFormulario) { Text("Agregar") }
             } else TextButton({ creando = true }) { Text("+ Nueva competición") }
             Row(Modifier.fillMaxWidth(), Arrangement.End) {
                 TextButton(cerrar) { Text("Cancelar") }

@@ -40,13 +40,14 @@ fun Selector(
             Text("▾")
         }
     }
-    // Mismo panel de siempre, solo desplegado por completo (sin estado
-    // parcial) y con imePadding para que el teclado no tape el buscador.
+    // Mismo panel de siempre, a media pantalla (estado parcial normal).
+    // El imePadding va en la hoja, no dentro del contenido: así la hoja
+    // entera sube sobre el teclado y se ve lo que se escribe en el buscador.
     if (abierto) ModalBottomSheet(
         onDismissRequest = { abierto = false },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        modifier = Modifier.imePadding(),
     ) {
-        Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding()) {
+        Column(Modifier.fillMaxHeight(0.5f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Text(etiqueta, fontSize = 20.sp)
             OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 placeholder = { Text("Buscar") }, singleLine = true, shape = FormaCampo)

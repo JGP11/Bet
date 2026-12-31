@@ -270,15 +270,17 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
     }
 
     deporteNuevo?.let { nombre ->
+        var tipo by remember(nombre) { mutableStateOf(TipoEvento.ENFRENTAMIENTO) }
         AlertDialog(
-            onDismissRequest = { deporteNuevo = null }, title = { Text("$nombre es de…") },
-            text = {
-                TiposDeporte(null) { tipo ->
+            onDismissRequest = { deporteNuevo = null }, title = { Text(nombre) },
+            text = { TiposDeporte(tipo) { tipo = it } },
+            confirmButton = {
+                TextButton({
                     crear(Ficha(0, Lista.DEPORTE, nombre, tipoEvento = tipo)) { f.elegirDeporte(it) }
                     deporteNuevo = null
-                }
+                }) { Text("Guardar") }
             },
-            confirmButton = { TextButton({ deporteNuevo = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton({ deporteNuevo = null }) { Text("Cancelar") } },
         )
     }
     mercadoNuevo?.let { nombre ->

@@ -118,38 +118,46 @@ fun Periodos(dias: Int, elegir: (Int) -> Unit) = Row(horizontalArrangement = Arr
 }
 
 /**
- * Tipo de deporte: control segmentado tipo switch, solo iconos.
- * Enfrentamiento lleva dos banderas enfrentadas; varios, el icono users.
- * El nombre va como descripción accesible, sin texto visible.
+ * Tipo de deporte compacto: fila "Tipo" con control segmentado chiquito
+ * (168x44dp) a la derecha, solo iconos. Enfrentamiento lleva dos banderas
+ * enfrentadas; varios, el icono users. El elegido va en grafito con icono
+ * blanco bien visible; el nombre va como descripción accesible.
  */
 @Composable
 fun TiposDeporte(elegido: TipoEvento?, habilitado: Boolean = true, elegir: (TipoEvento) -> Unit) {
-    Surface(
-        Modifier.fillMaxWidth().height(48.dp).graphicsLayer(alpha = if (habilitado) 1f else 0.5f),
-        shape = RoundedCornerShape(999.dp),
-        // Pista gris neutra de la paleta (secondaryContainer = plata), sin lila.
-        color = MaterialTheme.colorScheme.secondaryContainer,
+    Row(
+        Modifier.fillMaxWidth().graphicsLayer(alpha = if (habilitado) 1f else 0.5f),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(3.dp)) {
-            listOf(
-                TipoEvento.ENFRENTAMIENTO to "Enfrentamiento",
-                TipoEvento.VARIOS_PARTICIPANTES to "Varios participantes",
-            ).forEach { (tipo, nombre) ->
-                val activa = elegido == tipo
-                val tinte = if (activa) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                Surface(
-                    Modifier.weight(1f).fillMaxHeight()
-                        .semantics { contentDescription = nombre; selected = activa }
-                        .clickable(enabled = habilitado) { elegir(tipo) },
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (activa) MaterialTheme.colorScheme.primary else Color.Transparent,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (tipo == TipoEvento.ENFRENTAMIENTO) Row {
-                            Icon(IconoBandera, null, Modifier.size(22.dp), tint = tinte)
-                            Icon(IconoBandera, null, Modifier.size(22.dp).graphicsLayer(scaleX = -1f), tint = tinte)
-                        } else Icon(IconoParticipantes, null, Modifier.size(22.dp), tint = tinte)
+        Text("Tipo", Modifier.weight(1f), fontSize = 15.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        Surface(
+            Modifier.width(168.dp).height(44.dp),
+            shape = RoundedCornerShape(12.dp),
+            // Pista gris neutra de la paleta (secondaryContainer = plata), sin lila.
+            color = MaterialTheme.colorScheme.secondaryContainer,
+        ) {
+            Row(Modifier.padding(3.dp)) {
+                listOf(
+                    TipoEvento.ENFRENTAMIENTO to "Enfrentamiento",
+                    TipoEvento.VARIOS_PARTICIPANTES to "Varios participantes",
+                ).forEach { (tipo, nombre) ->
+                    val activa = elegido == tipo
+                    val tinte = if (activa) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                    Surface(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .semantics { contentDescription = nombre; selected = activa }
+                            .clickable(enabled = habilitado) { elegir(tipo) },
+                        shape = RoundedCornerShape(9.dp),
+                        color = if (activa) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (tipo == TipoEvento.ENFRENTAMIENTO) Row {
+                                Icon(IconoBandera, null, Modifier.size(20.dp), tint = tinte)
+                                Icon(IconoBandera, null, Modifier.size(20.dp).graphicsLayer(scaleX = -1f), tint = tinte)
+                            } else Icon(IconoParticipantes, null, Modifier.size(20.dp), tint = tinte)
+                        }
                     }
                 }
             }

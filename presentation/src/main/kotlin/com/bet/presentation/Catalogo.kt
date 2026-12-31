@@ -147,7 +147,14 @@ private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
         EditorEquipo(vm, base, cerrar)
         return
     }
-    var f by remember { mutableStateOf(base) }
+    // Deporte nuevo: enfrentamiento marcado por defecto, para que el
+    // control siempre muestre el elegido.
+    var f by remember {
+        mutableStateOf(
+            if (base.lista == Lista.DEPORTE && base.tipoEvento == null)
+                base.copy(tipoEvento = TipoEvento.ENFRENTAMIENTO) else base
+        )
+    }
     // Modal compacto: padding 18dp, título 20sp, separaciones 12dp,
     // sin sobrar por abajo.
     Dialog(onDismissRequest = cerrar) {

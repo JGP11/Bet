@@ -1,6 +1,10 @@
 package com.bet.presentation
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -89,7 +93,41 @@ class InicioPaparazziTest {
 
     @Test fun inicioSinGrafico() = captura(grafico = false)
 
+    @Test fun apariencia() {
+        val vm = crearVm(grafico = true)
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Apariencia(vm)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun modalMercado() {
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    ModalMercado("Alta runs", lineaInicial = true, jugadorInicial = false, editando = false, {}) { _, _, _ -> }
+                }
+            }
+        }
+    }
+
     private fun captura(grafico: Boolean) {
+        val vm = crearVm(grafico)
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    Principal(vm)
+                }
+            }
+        }
+    }
+
+    private fun crearVm(grafico: Boolean): BetViewModel {
         val vm = BetViewModel(Casos(RepoEjemplo(), AccesoEjemplo(), PrefsEjemplo(grafico), CatalogoEjemplo()))
         // Estado ya cargado, el mismo que producirían los datos de ejemplo.
         vm.cuentas = listOf(
@@ -108,12 +146,6 @@ class InicioPaparazziTest {
             Punto(LocalDate.of(2026, 12, 18), Dinero(19000)),
             Punto(LocalDate.of(2026, 12, 28), Dinero(21700)),
         )
-        paparazzi.snapshot {
-            MaterialTheme(colorScheme = colores(Grafito)) {
-                Surface(Modifier.fillMaxSize(), color = Fondo) {
-                    Principal(vm)
-                }
-            }
-        }
+        return vm
     }
 }

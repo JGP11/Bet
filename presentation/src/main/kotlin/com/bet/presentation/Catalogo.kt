@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bet.domain.*
@@ -26,8 +24,8 @@ private fun detalle(f: Ficha): String {
     val datos = buildList {
         if (f.tipoEvento == TipoEvento.ENFRENTAMIENTO) add("Enfrentamiento")
         if (f.tipoEvento == TipoEvento.VARIOS_PARTICIPANTES) add("Varios participantes")
-        if (f.usaLinea) add("Usa línea")
-        if (f.esDeJugador) add("De jugador")
+        if (f.usaLinea) add("Línea")
+        if (f.esDeJugador) add("Jugador")
         if (f.oculto) add("Oculto")
     }
     return datos.joinToString(" · ")
@@ -135,16 +133,18 @@ private fun Fila(vm: BetViewModel, f: Ficha) {
 }
 
 @Composable
-private fun Marca(texto: String, activa: Boolean, cambiar: (Boolean) -> Unit) =
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(activa, cambiar)
-        Text(texto)
-    }
-
-@Composable
 private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
     if (base.lista == Lista.PARTICIPANTE) {
         EditorEquipo(vm, base, cerrar)
+        return
+    }
+    if (base.lista == Lista.MERCADO) {
+        // El mismo modal de mercado que en Nueva apuesta.
+        ModalMercado(base.nombre, base.usaLinea, base.esDeJugador, editando = base.id != 0L, cerrar) { nombre, linea, jugador ->
+            vm.hacer(cerrar) {
+                vm.casos.catalogo.guardar(base.copy(nombre = nombre, usaLinea = linea, esDeJugador = jugador))
+            }
+        }
         return
     }
     // Deporte nuevo: enfrentamiento marcado por defecto, para que el
@@ -155,26 +155,14 @@ private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
                 base.copy(tipoEvento = TipoEvento.ENFRENTAMIENTO) else base
         )
     }
-    // Modal compacto: padding 18dp, título 20sp, separaciones 12dp,
-    // sin sobrar por abajo.
-    Dialog(onDismissRequest = cerrar) {
-        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (base.id == 0L) "Agregar" else "Editar", fontSize = 20.sp)
-                CampoFormulario(f.nombre, { f = f.copy(nombre = it.take(60)) }, "Nombre", Modifier.fillMaxWidth())
-                if (f.lista == Lista.DEPORTE) {
-                    // El tipo no cambia cuando el deporte ya existe.
-                    TiposDeporte(f.tipoEvento, habilitado = base.id == 0L) { f = f.copy(tipoEvento = it) }
-                }
-                if (f.lista == Lista.MERCADO) {
-                    Marca("Usa línea", f.usaLinea) { f = f.copy(usaLinea = it) }
-                    Marca("Es de jugador", f.esDeJugador) { f = f.copy(esDeJugador = it) }
-                }
-                Row(Modifier.fillMaxWidth(), Arrangement.End) {
-                    TextButton(cerrar) { Text("Cancelar") }
-                    TextButton({ vm.hacer(cerrar) { vm.casos.catalogo.guardar(f) } }) { Text("Guardar") }
-                }
-            }
+    Modal(
+        if (base.id == 0L) "Agregar" else "Editar", cerrar,
+        confirmar = { vm.hacer(cerrar) { vm.casos.catalogo.guardar(f) } },
+    ) {
+        CampoFormulario(f.nombre, { f = f.copy(nombre = it.take(60)) }, "Nombre", Modifier.fillMaxWidth())
+        if (f.lista == Lista.DEPORTE) {
+            // El tipo no cambia cuando el deporte ya existe.
+            TiposDeporte(f.tipoEvento, habilitado = base.id == 0L) { f = f.copy(tipoEvento = it) }
         }
     }
 }
@@ -193,7 +181,7 @@ private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
     var nombreNueva by remember { mutableStateOf("") }
     val comps = vm.fichas.filter { it.lista == Lista.COMPETICION && it.deporteId == f.deporteId }
     val visibles = comps.filter { normalizar(texto) in normalizar(it.nombre) }
-    ModalBottomSheet(onDismissRequest = cerrar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    HojaModal(cerrar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -273,16 +261,18 @@ private fun Union(vm: BetViewModel, origen: Ficha, cerrar: () -> Unit) {
         it.id != origen.id && it.lista == origen.lista && it.deporteId == origen.deporteId &&
             normalizar(texto) in normalizar(it.nombre)
     }.take(5)
-    AlertDialog(
-        onDismissRequest = cerrar,
-        title = { Text("Unir ${origen.nombre} con") },
-        text = {
-            Column {
-                OutlinedTextField(texto, { texto = it }, label = { Text("Buscar") }, singleLine = true)
-                opciones.forEach { o -> TextButton({ destino = o }) { Text(o.nombre) } }
-                if (opciones.isEmpty()) Text("No hay otro nombre para unir.")
+    // Elegir el destino ya es la acción: solo Cancelar, sin Guardar.
+    Modal("Unir ${origen.nombre} con", cerrar) {
+        CampoFormulario(texto, { texto = it }, "Buscar", Modifier.fillMaxWidth())
+        Column {
+            opciones.forEach { o ->
+                Box(
+                    Modifier.fillMaxWidth().height(AltoFilaModal).clickable { destino = o },
+                    contentAlignment = Alignment.CenterStart,
+                ) { Text(o.nombre, fontSize = 16.sp) }
+                HorizontalDivider()
             }
-        },
-        confirmButton = { TextButton(cerrar) { Text("Cancelar") } },
-    )
+            if (opciones.isEmpty()) Text("No hay otro nombre para unir.", Modifier.padding(vertical = 12.dp))
+        }
+    }
 }

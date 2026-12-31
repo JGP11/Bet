@@ -58,17 +58,20 @@ fun Detalle(vm: BetViewModel, r: ResumenCuenta, verTodos: () -> Unit) {
         val base = Movimiento(r.cuenta.id, t, Dinero(0), fecha = LocalDateTime.now(), moneda = b.moneda)
         EditorMovimiento(vm, base) { nuevo = null }
     }
-    if (lista) ModalBottomSheet(onDismissRequest = { lista = false }) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text("Moneda", fontSize = 13.sp)
+    if (lista) HojaModal({ lista = false }) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 18.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text("Moneda", fontSize = 20.sp)
                 Text("En Inicio", fontSize = 13.sp)
             }
+            Spacer(Modifier.height(12.dp))
             r.billeteras.forEach { w ->
-                Row(Modifier.fillMaxWidth().height(AltoEstandar), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton({ vm.monedaAbierta = w.moneda; lista = false }, Modifier.weight(1f)) {
-                        Text("${w.moneda} · ${w.saldo.texto()}", Modifier.fillMaxWidth(), fontSize = 17.sp)
-                    }
+                Row(Modifier.fillMaxWidth().height(AltoFilaModal), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${w.moneda} · ${w.saldo.texto()}",
+                        Modifier.weight(1f).clickable { vm.monedaAbierta = w.moneda; lista = false },
+                        fontSize = 17.sp,
+                    )
                     RadioButton(w.enInicio, { vm.hacer { vm.casos.elegirInicio(r.cuenta.id, w.moneda) } })
                 }
                 HorizontalDivider()

@@ -39,12 +39,7 @@ fun BetApp(casos: Casos) {
     MaterialTheme(colorScheme = colores(if (vm.color == 0) Grafito else Color(vm.color))) {
         Surface(Modifier.fillMaxSize(), color = Fondo) {
             if (vm.abierto) Principal(vm) else Bloqueo(vm)
-            vm.aviso?.let {
-                AlertDialog(
-                    onDismissRequest = { vm.aviso = null }, text = { Text(it) },
-                    confirmButton = { TextButton({ vm.aviso = null }) { Text("Entendido") } },
-                )
-            }
+            vm.aviso?.let { Aviso(it) { vm.aviso = null } }
         }
     }
 }

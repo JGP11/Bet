@@ -269,38 +269,26 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
     }, Modifier.fillMaxWidth()) { Text("Guardar boleto") }
     }
 
-    deporteNuevo?.let { nombre ->
-        var tipo by remember(nombre) { mutableStateOf(TipoEvento.ENFRENTAMIENTO) }
-        AlertDialog(
-            onDismissRequest = { deporteNuevo = null }, title = { Text(nombre) },
-            text = { TiposDeporte(tipo) { tipo = it } },
-            confirmButton = {
-                TextButton({
-                    crear(Ficha(0, Lista.DEPORTE, nombre, tipoEvento = tipo)) { f.elegirDeporte(it) }
-                    deporteNuevo = null
-                }) { Text("Guardar") }
+    deporteNuevo?.let { inicial ->
+        var nombre by remember(inicial) { mutableStateOf(inicial) }
+        var tipo by remember(inicial) { mutableStateOf(TipoEvento.ENFRENTAMIENTO) }
+        Modal(
+            "Agregar deporte", { deporteNuevo = null },
+            confirmar = {
+                crear(Ficha(0, Lista.DEPORTE, nombre, tipoEvento = tipo)) { f.elegirDeporte(it) }
+                deporteNuevo = null
             },
-            dismissButton = { TextButton({ deporteNuevo = null }) { Text("Cancelar") } },
-        )
+        ) {
+            CampoFormulario(nombre, { nombre = it.take(60) }, "Nombre", Modifier.fillMaxWidth())
+            TiposDeporte(tipo) { tipo = it }
+        }
     }
     mercadoNuevo?.let { nombre ->
-        var linea by remember { mutableStateOf(false) }
-        var deJugador by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { mercadoNuevo = null }, title = { Text(nombre) },
-            text = {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(linea, { linea = it }); Text("Usa línea") }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(deJugador, { deJugador = it }); Text("Es de jugador") }
-                }
-            },
-            confirmButton = {
-                TextButton({
-                    crear(Ficha(0, Lista.MERCADO, nombre, f.deporte, usaLinea = linea, esDeJugador = deJugador)) { f.mercado = it }
-                    mercadoNuevo = null
-                }) { Text("Guardar") }
-            },
-        )
+        // El mismo modal de mercado que en Catálogo, ahora con Cancelar.
+        ModalMercado(nombre, lineaInicial = false, jugadorInicial = false, editando = false, { mercadoNuevo = null }) { n, linea, jugador ->
+            crear(Ficha(0, Lista.MERCADO, n, f.deporte, usaLinea = linea, esDeJugador = jugador)) { f.mercado = it }
+            mercadoNuevo = null
+        }
     }
 }
 

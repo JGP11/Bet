@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.bet.domain.*
 import java.time.LocalDate
 
@@ -42,11 +43,102 @@ val FormaFormulario = RoundedCornerShape(12.dp)
 
 /** Campo de formulario homogéneo: 52dp de alto, radio 12dp, texto guía dentro. */
 @Composable
-fun CampoFormulario(valor: String, cambiar: (String) -> Unit, guia: String, modifier: Modifier = Modifier) =
-    OutlinedTextField(
-        valor, cambiar, modifier.height(AltoCampo),
-        placeholder = { Text(guia) }, singleLine = true, shape = FormaFormulario,
-    )
+fun CampoFormulario(
+    valor: String, cambiar: (String) -> Unit, guia: String, modifier: Modifier = Modifier,
+    numerico: Boolean = false,
+) = OutlinedTextField(
+    valor, cambiar, modifier.height(AltoCampo),
+    placeholder = { Text(guia) }, singleLine = true, shape = FormaFormulario,
+    keyboardOptions = KeyboardOptions(keyboardType = if (numerico) KeyboardType.Decimal else KeyboardType.Text),
+)
+
+/**
+ * Estándar único de modales en todo el programa: contenedor radio 20dp
+ * (hojas con esquinas superiores de 20dp), padding 18dp, separación 12dp,
+ * título 20sp y filas de opción de 56dp. Sin esto, cada modal caía en el
+ * Material por defecto (radio 28dp, título 24sp, campos radio 4dp) y los
+ * bordes no coincidían entre pantallas.
+ */
+val FormaModal = RoundedCornerShape(20.dp)
+val FormaHoja = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+val AltoFilaModal = 56.dp
+
+/**
+ * Modal homogéneo con Cancelar y Guardar. [confirmar] nulo deja solo
+ * Cancelar (elegir una opción ya es la acción); [cancelar] falso deja un
+ * solo botón de aceptar, para avisos. El verbo de confirmación se puede
+ * cambiar sin perder la forma.
+ */
+@Composable
+fun Modal(
+    titulo: String?, cerrar: () -> Unit, confirmar: (() -> Unit)? = null,
+    textoConfirmar: String = "Guardar", cancelar: Boolean = true,
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    Dialog(onDismissRequest = cerrar) {
+        Surface(shape = FormaModal, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (titulo != null) Text(titulo, fontSize = 20.sp)
+                contenido()
+                if (cancelar || confirmar != null) Row(Modifier.fillMaxWidth(), Arrangement.End) {
+                    if (cancelar) TextButton(cerrar) { Text("Cancelar") }
+                    if (confirmar != null) TextButton(confirmar) { Text(textoConfirmar) }
+                }
+            }
+        }
+    }
+}
+
+/** Hoja inferior con el mismo estándar: esquinas superiores de 20dp. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HojaModal(
+    cerrar: () -> Unit, modifier: Modifier = Modifier,
+    sheetState: SheetState = rememberModalBottomSheetState(),
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = cerrar, modifier = modifier, sheetState = sheetState,
+        shape = FormaHoja, containerColor = MaterialTheme.colorScheme.surface,
+    ) { contenido() }
+}
+
+/** Fila de opción de modal: 56dp, texto a la izquierda e interruptor. */
+@Composable
+fun FilaInterruptor(texto: String, activa: Boolean, cambiar: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(AltoFilaModal).clickable { cambiar(!activa) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(texto, Modifier.weight(1f), fontSize = 16.sp)
+        Switch(activa, cambiar)
+    }
+}
+
+/**
+ * Agregar o editar un mercado: el mismo modal desde Catálogo y desde
+ * Nueva apuesta, con los textos cortos "Línea" y "Jugador".
+ */
+@Composable
+fun ModalMercado(
+    nombreInicial: String, lineaInicial: Boolean, jugadorInicial: Boolean, editando: Boolean,
+    cerrar: () -> Unit, guardar: (nombre: String, linea: Boolean, jugador: Boolean) -> Unit,
+) {
+    var nombre by remember { mutableStateOf(nombreInicial) }
+    var linea by remember { mutableStateOf(lineaInicial) }
+    var jugador by remember { mutableStateOf(jugadorInicial) }
+    Modal(
+        if (editando) "Editar mercado" else "Agregar mercado", cerrar,
+        confirmar = { guardar(nombre, linea, jugador) },
+    ) {
+        CampoFormulario(nombre, { nombre = it.take(60) }, "Nombre", Modifier.fillMaxWidth())
+        Column {
+            FilaInterruptor("Línea", linea) { linea = it }
+            HorizontalDivider()
+            FilaInterruptor("Jugador", jugador) { jugador = it }
+        }
+    }
+}
 
 @Composable
 fun Tarjeta(oscura: Boolean = false, alto: Dp? = AltoEstandar, alTocar: (() -> Unit)? = null, contenido: @Composable ColumnScope.() -> Unit) = Card(
@@ -79,35 +171,33 @@ fun Opcion(icono: ImageVector, titulo: String, detalle: String = "", alTocar: ()
 }
 
 @Composable
-fun Confirmar(texto: String, cerrar: () -> Unit, aceptar: () -> Unit) = AlertDialog(
-    onDismissRequest = cerrar, text = { Text(texto) },
-    confirmButton = { TextButton({ aceptar(); cerrar() }) { Text("Confirmar") } },
-    dismissButton = { TextButton(cerrar) { Text("Cancelar") } },
-)
+fun Confirmar(texto: String, cerrar: () -> Unit, aceptar: () -> Unit) =
+    Modal(null, cerrar, confirmar = { aceptar(); cerrar() }, textoConfirmar = "Confirmar") {
+        Text(texto)
+    }
 
-/** Ventana corta con uno o dos campos. */
+/** Aviso de un solo botón, con la misma forma que el resto de modales. */
+@Composable
+fun Aviso(texto: String, cerrar: () -> Unit) =
+    Modal(null, cerrar, confirmar = cerrar, textoConfirmar = "Entendido", cancelar = false) {
+        Text(texto)
+    }
+
+/** Ventana corta con uno o dos campos, en el modal homogéneo. */
 @Composable
 fun Formulario(
     titulo: String, etiquetas: List<String>, iniciales: List<String>, numerico: Boolean,
     cerrar: () -> Unit, guardar: (List<String>) -> Unit,
 ) {
     var valores by remember { mutableStateOf(iniciales) }
-    AlertDialog(
-        onDismissRequest = cerrar, title = { Text(titulo) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                etiquetas.forEachIndexed { i, etiqueta ->
-                    OutlinedTextField(
-                        valores[i], { nuevo -> valores = valores.mapIndexed { j, v -> if (i == j) nuevo else v } },
-                        label = { Text(etiqueta) }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = if (numerico) KeyboardType.Decimal else KeyboardType.Text),
-                    )
-                }
-            }
-        },
-        confirmButton = { TextButton({ guardar(valores) }) { Text("Guardar") } },
-        dismissButton = { TextButton(cerrar) { Text("Cancelar") } },
-    )
+    Modal(titulo, cerrar, confirmar = { guardar(valores) }) {
+        etiquetas.forEachIndexed { i, etiqueta ->
+            CampoFormulario(
+                valores[i], { nuevo -> valores = valores.mapIndexed { j, v -> if (i == j) nuevo else v } },
+                etiqueta, Modifier.fillMaxWidth(), numerico = numerico,
+            )
+        }
+    }
 }
 
 

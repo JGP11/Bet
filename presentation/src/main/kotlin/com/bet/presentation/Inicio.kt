@@ -14,8 +14,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,6 +27,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 private val formatoFecha = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es"))
 
@@ -83,30 +87,41 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
 }
 
 /**
- * Línea suavizada con área plana translúcida y fechas, dibujada con Canvas:
- * la escala es el rango de los datos con margen, sin eje desde cero que
- * aplaste la línea. Al tocar o arrastrar se marca el punto con fecha y saldo.
+ * Línea recta entre los puntos diarios, con rayas de referencia y sus
+ * valores a la izquierda, dibujada con Canvas: la escala es el rango de
+ * los datos con margen, sin eje desde cero que aplaste la línea. Al tocar
+ * o arrastrar se marca el punto con fecha y saldo.
  */
 @Composable
 private fun Grafico(puntos: List<Punto>) {
     val linea = MaterialTheme.colorScheme.primary
+    val textoEje = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    val raya = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     var elegido by remember(puntos) { mutableStateOf<Int?>(null) }
     var tamano by remember { mutableStateOf(IntSize.Zero) }
+    val densidad = LocalDensity.current
+    // A la izquierda va la columna de valores; el dibujo empieza después.
+    val izquierda = with(densidad) { 56.dp.toPx() }
+    val derecha = with(densidad) { 8.dp.toPx() }
+    val arriba = with(densidad) { 10.dp.toPx() }
+    val abajo = with(densidad) { 10.dp.toPx() }
+
+    var minimo = puntos.minOf { it.saldo.centimos }.toDouble()
+    var maximo = puntos.maxOf { it.saldo.centimos }.toDouble()
+    val holgura = ((maximo - minimo) * 0.1).coerceAtLeast(100.0)
+    minimo -= holgura; maximo += holgura
+    // Cuatro rayas de referencia entre el mínimo y el máximo de la escala.
+    val valores = (0..4).map { minimo + (maximo - minimo) * it / 4 }
 
     fun coordenadas(size: IntSize): List<Offset> {
-        val margen = 8f
-        val ancho = (size.width - margen * 2).coerceAtLeast(1f)
-        val alto = (size.height - margen * 2).coerceAtLeast(1f)
+        val ancho = (size.width - izquierda - derecha).coerceAtLeast(1f)
+        val alto = (size.height - arriba - abajo).coerceAtLeast(1f)
         val desde = puntos.first().fecha.toEpochDay()
         val span = (puntos.last().fecha.toEpochDay() - desde).coerceAtLeast(1)
-        var minimo = puntos.minOf { it.saldo.centimos }.toDouble()
-        var maximo = puntos.maxOf { it.saldo.centimos }.toDouble()
-        val holgura = ((maximo - minimo) * 0.1).coerceAtLeast(100.0)
-        minimo -= holgura; maximo += holgura
         return puntos.map {
             Offset(
-                margen + ancho * (it.fecha.toEpochDay() - desde) / span,
-                margen + alto * (1 - (it.saldo.centimos - minimo) / (maximo - minimo)).toFloat(),
+                izquierda + ancho * (it.fecha.toEpochDay() - desde) / span,
+                arriba + alto * (1 - (it.saldo.centimos - minimo) / (maximo - minimo)).toFloat(),
             )
         }
     }
@@ -131,29 +146,40 @@ private fun Grafico(puntos: List<Punto>) {
                 },
         ) {
             val pts = coordenadas(IntSize(size.width.toInt(), size.height.toInt()))
-            // Curva suavizada (Catmull-Rom) entre los puntos reales.
+            val alto = (size.height - arriba - abajo).coerceAtLeast(1f)
+            // Rayas de referencia con su valor a la izquierda, sin tapar la línea.
+            val pintura = android.graphics.Paint().apply {
+                color = textoEje.toArgb()
+                textSize = 11.sp.toPx()
+                textAlign = android.graphics.Paint.Align.RIGHT
+                isAntiAlias = true
+            }
+            valores.forEach { valor ->
+                val y = arriba + alto * (1 - (valor - minimo) / (maximo - minimo)).toFloat()
+                drawLine(
+                    raya, Offset(izquierda, y), Offset(size.width - derecha, y),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                drawContext.canvas.nativeCanvas.drawText(
+                    Dinero(valor.roundToLong()).texto(),
+                    izquierda - 6.dp.toPx(), y + pintura.textSize / 3, pintura,
+                )
+            }
+            // Línea recta de punto a punto, sin suavizar: cada tramo une
+            // dos cierres diarios reales.
             val camino = Path().apply {
                 moveTo(pts.first().x, pts.first().y)
-                for (i in 0 until pts.size - 1) {
-                    val p0 = pts.getOrElse(i - 1) { pts[i] }
-                    val p1 = pts[i]
-                    val p2 = pts[i + 1]
-                    val p3 = pts.getOrElse(i + 2) { p2 }
-                    cubicTo(
-                        p1.x + (p2.x - p0.x) / 6, p1.y + (p2.y - p0.y) / 6,
-                        p2.x - (p3.x - p1.x) / 6, p2.y - (p3.y - p1.y) / 6,
-                        p2.x, p2.y,
-                    )
-                }
+                pts.drop(1).forEach { lineTo(it.x, it.y) }
             }
             val area = Path().apply {
                 addPath(camino)
-                lineTo(pts.last().x, size.height)
-                lineTo(pts.first().x, size.height)
+                lineTo(pts.last().x, size.height - abajo)
+                lineTo(pts.first().x, size.height - abajo)
                 close()
             }
             drawPath(area, linea.copy(alpha = 0.12f))
             drawPath(camino, linea, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+            pts.forEach { drawCircle(linea, radius = 2.5.dp.toPx(), center = it) }
             drawCircle(linea, radius = 4.dp.toPx(), center = pts.last())
             elegido?.let { i ->
                 drawCircle(linea, radius = 5.dp.toPx(), center = pts[i])
@@ -165,7 +191,7 @@ private fun Grafico(puntos: List<Punto>) {
             if (puntos.size > 2) puntos[puntos.size / 2].fecha else null,
             puntos.last().fecha,
         ).distinct()
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(start = 56.dp, end = 8.dp), Arrangement.SpaceBetween) {
             fechas.forEach { Text(it.format(formatoFecha), fontSize = 11.sp) }
         }
     }

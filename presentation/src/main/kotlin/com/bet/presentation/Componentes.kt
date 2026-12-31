@@ -28,15 +28,26 @@ import java.time.LocalDate
 /** La misma distancia entre un icono y su texto en toda la app. */
 val SEPARACION = 4.dp
 
+/** Alto estándar de tarjetas y filas de lista; solo el ticket (112dp) es más grande. */
+val AltoEstandar = 80.dp
+
 @Composable
-fun Tarjeta(oscura: Boolean = false, alTocar: (() -> Unit)? = null, contenido: @Composable ColumnScope.() -> Unit) = Card(
-    Modifier.fillMaxWidth().then(if (alTocar != null) Modifier.clickable(onClick = alTocar) else Modifier),
+fun Tarjeta(oscura: Boolean = false, alto: Dp? = AltoEstandar, alTocar: (() -> Unit)? = null, contenido: @Composable ColumnScope.() -> Unit) = Card(
+    Modifier.fillMaxWidth().then(if (alto != null) Modifier.height(alto) else Modifier)
+        .then(if (alTocar != null) Modifier.clickable(onClick = alTocar) else Modifier),
     shape = RoundedCornerShape(20.dp),
     colors = CardDefaults.cardColors(
         containerColor = if (oscura) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
         contentColor = if (oscura) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
     ),
-) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = contenido) }
+) {
+    Column(
+        Modifier.then(if (alto != null) Modifier.fillMaxHeight() else Modifier)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = if (alto != null) Arrangement.Center else Arrangement.spacedBy(8.dp),
+        content = contenido,
+    )
+}
 
 @Composable
 fun Opcion(icono: ImageVector, titulo: String, detalle: String, alTocar: () -> Unit) = Tarjeta(alTocar = alTocar) {

@@ -70,7 +70,7 @@ class VerApuestas(private val repo: Repositorio) {
 
 data class Punto(val fecha: java.time.LocalDate, val saldo: Dinero)
 
-/** Un punto por cada depósito, retiro o apuesta; empieza en cero. */
+/** Un punto por cada depósito, retiro o apuesta; empieza en el primer saldo real. */
 class VerEvolucion(private val repo: Repositorio) {
     suspend operator fun invoke(cuentaId: Long, moneda: String): List<Punto> {
         val cambios = repo.movimientos()
@@ -84,7 +84,7 @@ class VerEvolucion(private val repo: Repositorio) {
         // primera fecha conocida en vez de descartar toda la serie.
         val inicio = orden.firstNotNullOfOrNull { it.first }?.toLocalDate() ?: return emptyList()
         var total = 0L
-        return listOf(Punto(inicio, Dinero(0))) + orden.map { (fecha, c) ->
+        return orden.map { (fecha, c) ->
             total += c
             Punto(fecha?.toLocalDate() ?: inicio, Dinero(total))
         }

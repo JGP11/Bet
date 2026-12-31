@@ -48,8 +48,8 @@ fun Apariencia(vm: BetViewModel) {
         Slider(intensidad, { intensidad = it; mezclar() })
     }
     Button(
-        { vm.aplicarColor(if (elegido == Grafito) 0 else elegido.toArgb()) }, Modifier.fillMaxWidth(),
+        { vm.aplicarColor(if (elegido == Grafito) 0 else elegido.toArgb()) }, Modifier.fillMaxWidth().height(AltoEstandar),
         colors = ButtonDefaults.buttonColors(containerColor = elegido, contentColor = sobre(elegido)),
     ) { Text("Aplicar") }
-    OutlinedButton({ elegido = Grafito; vm.aplicarColor(0) }, Modifier.fillMaxWidth()) { Text("Restaurar grafito") }
+    OutlinedButton({ elegido = Grafito; vm.aplicarColor(0) }, Modifier.fillMaxWidth().height(AltoEstandar)) { Text("Restaurar grafito") }
 }

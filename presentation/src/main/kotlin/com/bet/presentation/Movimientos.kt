@@ -47,8 +47,8 @@ fun Linea(vm: BetViewModel, m: Movimiento) {
     var borrar by remember { mutableStateOf(false) }
     val deposito = m.tipo == Movimiento.Tipo.DEPOSITO
     Box {
-        Surface(Modifier.fillMaxWidth().clickable { menu = true }, shape = RoundedCornerShape(12.dp)) {
-            Row(Modifier.padding(16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Surface(Modifier.fillMaxWidth().height(AltoEstandar).clickable { menu = true }, shape = FormaCampo) {
+            Row(Modifier.fillMaxHeight().padding(horizontal = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(if (deposito) "Depósito" else "Retiro")
                     val nota = if (m.nota.isBlank()) "" else " · ${m.nota}"

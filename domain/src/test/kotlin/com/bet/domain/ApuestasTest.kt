@@ -39,7 +39,9 @@ class ApuestasTest {
         RegistrarApuesta(r)(apuesta(400, sel))
         val puntos = VerEvolucion(r)(1, "USD")
         assertEquals(Dinero(600), puntos.last().saldo)
-        assertEquals(3, puntos.size)
+        // Sin punto inicial en cero: empieza en el primer saldo real.
+        assertEquals(Dinero(1000), puntos.first().saldo)
+        assertEquals(2, puntos.size)
     }
 
     @Test fun mismoPartidoCompartenEvento() = runBlocking {

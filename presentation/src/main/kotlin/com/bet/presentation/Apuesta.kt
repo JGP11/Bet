@@ -362,7 +362,7 @@ fun Registros(vm: BetViewModel, abrir: (Long) -> Unit) {
         })
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth(), placeholder = { Text("Buscar equipo o mercado") },
+        OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().height(AltoEstandar), placeholder = { Text("Buscar equipo o mercado") },
             singleLine = true, shape = FormaCampo)
         Periodos(dias) { dias = it }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {

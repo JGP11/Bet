@@ -1,6 +1,8 @@
 package com.bet.presentation
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -45,16 +47,24 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("${r.cuenta.nombre} · ${b.moneda}", fontSize = 14.sp)
-                        Text(b.saldo.texto(), fontSize = if (vm.verGrafico) 24.sp else 36.sp)
+                        Row {
+                            Text(b.saldo.texto(), fontSize = if (vm.verGrafico) 24.sp else 36.sp)
+                            // Solo el número, chiquito arriba al lado del saldo.
+                            vm.rendimiento?.let { Metrica(it) }
+                        }
                         if (b.saldo.centimos < 0) Text("Saldo negativo", fontSize = 12.sp)
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        // Solo el número, en la esquina: variación del periodo marcado.
-                        vm.rendimiento?.let { Metrica(it) }
-                        IconButton({ vm.alternarGrafico() }) {
+                    Surface(
+                        Modifier.size(52.dp).clickable { vm.alternarGrafico() },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                if (vm.verGrafico) IconoDinero else IconoGrafico,
+                                if (vm.verGrafico) IconoBilletera else IconoGrafico,
                                 if (vm.verGrafico) "Ocultar gráfico" else "Ver gráfico",
+                                Modifier.size(28.dp),
+                                tint = MaterialTheme.colorScheme.onPrimary,
                             )
                         }
                     }
@@ -90,7 +100,7 @@ private fun Metrica(porcentaje: Double) {
     }
     val numero = String.format(Locale.forLanguageTag("es"), "%.1f", abs(porcentaje))
     val signo = if (porcentaje > 0) "+" else if (porcentaje < 0) "−" else ""
-    Text("$signo$numero%", fontSize = 17.sp, color = color)
+    Text("$signo$numero%", Modifier.padding(start = 6.dp, top = 4.dp), fontSize = 13.sp, color = color)
 }
 
 /**
@@ -171,10 +181,13 @@ private fun Grafico(puntos: List<Punto>) {
                 drawCircle(Color.White, radius = 2.5.dp.toPx(), center = pts[i])
             }
         }
+        val fechas = listOfNotNull(
+            puntos.first().fecha,
+            if (puntos.size > 2) puntos[puntos.size / 2].fecha else null,
+            puntos.last().fecha,
+        ).distinct()
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            Text(puntos.first().fecha.format(formatoFecha), fontSize = 11.sp)
-            if (puntos.size > 2) Text(puntos[puntos.size / 2].fecha.format(formatoFecha), fontSize = 11.sp)
-            Text(puntos.last().fecha.format(formatoFecha), fontSize = 11.sp)
+            fechas.forEach { Text(it.format(formatoFecha), fontSize = 11.sp) }
         }
     }
 }

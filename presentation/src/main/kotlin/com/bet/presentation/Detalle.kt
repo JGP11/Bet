@@ -40,13 +40,13 @@ fun Detalle(vm: BetViewModel, r: ResumenCuenta, verTodos: () -> Unit) {
     val b = r.billeteras.firstOrNull { it.moneda == vm.monedaAbierta } ?: r.billeteras.firstOrNull() ?: return
     if (b.moneda != vm.monedaAbierta) vm.monedaAbierta = b.moneda
 
-    Tarjeta(oscura = true, alTocar = { lista = true }) {
+    Tarjeta(oscura = true, alto = null, alTocar = { lista = true }) {
         Text("${b.moneda}  ▾", fontSize = 15.sp)
         Text(b.saldo.texto(), fontSize = 36.sp)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ nuevo = Movimiento.Tipo.DEPOSITO }, Modifier.weight(1f)) { Text("Depósito") }
-        OutlinedButton({ nuevo = Movimiento.Tipo.RETIRO }, Modifier.weight(1f)) { Text("Retiro") }
+        Button({ nuevo = Movimiento.Tipo.DEPOSITO }, Modifier.weight(1f).height(AltoEstandar)) { Text("Depósito") }
+        OutlinedButton({ nuevo = Movimiento.Tipo.RETIRO }, Modifier.weight(1f).height(AltoEstandar)) { Text("Retiro") }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text("Últimos movimientos")
@@ -65,7 +65,7 @@ fun Detalle(vm: BetViewModel, r: ResumenCuenta, verTodos: () -> Unit) {
                 Text("En Inicio", fontSize = 13.sp)
             }
             r.billeteras.forEach { w ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(AltoEstandar), verticalAlignment = Alignment.CenterVertically) {
                     TextButton({ vm.monedaAbierta = w.moneda; lista = false }, Modifier.weight(1f)) {
                         Text("${w.moneda} · ${w.saldo.texto()}", Modifier.fillMaxWidth(), fontSize = 17.sp)
                     }

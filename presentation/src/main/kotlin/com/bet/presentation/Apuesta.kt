@@ -273,14 +273,9 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
         AlertDialog(
             onDismissRequest = { deporteNuevo = null }, title = { Text("$nombre es de…") },
             text = {
-                Column {
-                    listOf("Enfrentamiento" to TipoEvento.ENFRENTAMIENTO, "Varios participantes" to TipoEvento.VARIOS_PARTICIPANTES)
-                        .forEach { (t, tipo) ->
-                            TextButton({
-                                crear(Ficha(0, Lista.DEPORTE, nombre, tipoEvento = tipo)) { f.elegirDeporte(it) }
-                                deporteNuevo = null
-                            }) { Text(t) }
-                        }
+                TiposDeporte(null) { tipo ->
+                    crear(Ficha(0, Lista.DEPORTE, nombre, tipoEvento = tipo)) { f.elegirDeporte(it) }
+                    deporteNuevo = null
                 }
             },
             confirmButton = { TextButton({ deporteNuevo = null }) { Text("Cancelar") } },
@@ -386,7 +381,8 @@ fun DetalleBoleto(vm: BetViewModel, id: Long, editar: () -> Unit) {
     Boletin(vm, b, null)
     b.selecciones.groupBy { it.eventoId }.values.forEach { grupo ->
         val e = vm.apuestas.eventos[grupo.first().eventoId]
-        Tarjeta {
+        // Sin alto fijo: si el evento ocupa dos líneas, lo jugado no se corta.
+        Tarjeta(alto = null) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 Text(e?.nombre ?: "${nombre(vm.fichas, e?.visitanteId)} @ ${nombre(vm.fichas, e?.localId)}", Modifier.weight(1f), fontSize = 16.sp)
                 Text(grupo.first().cuota?.toPlainString() ?: "-")

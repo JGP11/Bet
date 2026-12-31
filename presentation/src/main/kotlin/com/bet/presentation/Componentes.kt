@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,12 +52,12 @@ fun Tarjeta(oscura: Boolean = false, alto: Dp? = AltoEstandar, alTocar: (() -> U
 }
 
 @Composable
-fun Opcion(icono: ImageVector, titulo: String, detalle: String, alTocar: () -> Unit) = Tarjeta(alTocar = alTocar) {
+fun Opcion(icono: ImageVector, titulo: String, detalle: String = "", alTocar: () -> Unit) = Tarjeta(alTocar = alTocar) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SEPARACION)) {
         Icon(icono, null)
         Column(Modifier.weight(1f)) {
             Text(titulo, fontSize = 17.sp)
-            Text(detalle, fontSize = 13.sp)
+            if (detalle.isNotEmpty()) Text(detalle, fontSize = 13.sp)
         }
         Icon(IconoAbrir, null)
     }
@@ -98,4 +100,43 @@ fun Formulario(
 @Composable
 fun Periodos(dias: Int, elegir: (Int) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     listOf("7 días" to 7, "30 días" to 30, "Todo" to 0).forEach { (t, d) -> FilterChip(dias == d, { elegir(d) }, { Text(t) }) }
+}
+
+/**
+ * Tipo de deporte: dos tarjetas del mismo tamaño, sin subtítulos.
+ * Enfrentamiento lleva dos banderas enfrentadas; varios, el icono users.
+ */
+@Composable
+fun TiposDeporte(elegido: TipoEvento?, habilitado: Boolean = true, elegir: (TipoEvento) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(
+            TipoEvento.ENFRENTAMIENTO to "Enfrentamiento",
+            TipoEvento.VARIOS_PARTICIPANTES to "Varios participantes",
+        ).forEach { (tipo, nombre) ->
+            val activa = elegido == tipo
+            Surface(
+                Modifier.weight(1f).height(104.dp)
+                    .border(
+                        if (activa) 1.5.dp else 1.dp,
+                        if (activa) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        RoundedCornerShape(16.dp),
+                    )
+                    .clickable(enabled = habilitado) { elegir(tipo) },
+                shape = RoundedCornerShape(16.dp),
+                color = if (activa) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+            ) {
+                Column(
+                    Modifier.fillMaxSize().padding(10.dp),
+                    Arrangement.Center, Alignment.CenterHorizontally,
+                ) {
+                    if (tipo == TipoEvento.ENFRENTAMIENTO) Row {
+                        Icon(IconoBandera, null, Modifier.size(30.dp))
+                        Icon(IconoBandera, null, Modifier.size(30.dp).graphicsLayer(scaleX = -1f))
+                    } else Icon(IconoParticipantes, null, Modifier.size(30.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text(nombre, fontSize = 15.sp)
+                }
+            }
+        }
+    }
 }

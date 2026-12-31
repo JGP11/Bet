@@ -132,12 +132,12 @@ fun Principal(vm: BetViewModel) {
                     ruta == "apariencia" -> Apariencia(vm)
                     ruta == "catalogo" -> Catalogo(vm)
                     else -> {
-                        Opcion(IconoCuentas, "Cuentas", "Saldos, depósitos y retiros") { ruta = "cuentas" }
-                                                Opcion(IconoCatalogo, "Catálogo", "Deportes, equipos, mercados y casas") {
+                        Opcion(IconoCuentas, "Cuentas") { ruta = "cuentas" }
+                                                Opcion(IconoCatalogo, "Catálogo") {
                             vm.deporteAbierto = 0; vm.listaAbierta = null; ruta = "catalogo"
                         }
-                        Opcion(IconoColor, "Apariencia", "Color de la app") { ruta = "apariencia" }
-                        Opcion(IconoRespaldo, "Respaldo", "Guardar y restaurar tus datos") { ruta = "respaldo" }
+                        Opcion(IconoColor, "Apariencia") { ruta = "apariencia" }
+                        Opcion(IconoRespaldo, "Respaldo") { ruta = "respaldo" }
                     }
                 }
             }

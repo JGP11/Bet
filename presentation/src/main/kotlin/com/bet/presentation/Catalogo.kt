@@ -143,6 +143,10 @@ private fun Marca(texto: String, activa: Boolean, cambiar: (Boolean) -> Unit) =
 
 @Composable
 private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
+    if (base.lista == Lista.PARTICIPANTE) {
+        EditorEquipo(vm, base, cerrar)
+        return
+    }
     var f by remember { mutableStateOf(base) }
     AlertDialog(
         onDismissRequest = cerrar,
@@ -152,29 +156,103 @@ private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
                 OutlinedTextField(f.nombre, { f = f.copy(nombre = it.take(60)) }, label = { Text("Nombre") }, singleLine = true)
                 if (f.lista == Lista.DEPORTE) {
                     // El tipo no cambia cuando el deporte ya existe.
-                    listOf("Enfrentamiento" to TipoEvento.ENFRENTAMIENTO, "Varios participantes" to TipoEvento.VARIOS_PARTICIPANTES)
-                        .forEach { (nombre, tipo) ->
-                            FilterChip(f.tipoEvento == tipo, { f = f.copy(tipoEvento = tipo) }, { Text(nombre) }, enabled = base.id == 0L)
-                        }
+                    TiposDeporte(f.tipoEvento, habilitado = base.id == 0L) { f = f.copy(tipoEvento = it) }
                 }
                 if (f.lista == Lista.MERCADO) {
                     Marca("Usa línea", f.usaLinea) { f = f.copy(usaLinea = it) }
                     Marca("Es de jugador", f.esDeJugador) { f = f.copy(esDeJugador = it) }
-                }
-                if (f.lista == Lista.PARTICIPANTE) {
-                    Text("Juega en", fontSize = 13.sp)
-                    val comps = vm.fichas.filter { it.lista == Lista.COMPETICION && it.deporteId == f.deporteId }
-                    comps.filter { it.id in f.competiciones }.forEach { c ->
-                        InputChip(true, { f = f.copy(competiciones = f.competiciones - c.id) }, { Text("${c.nombre}  ✕") })
-                    }
-                    Selector("Agregar competición", comps.filter { it.id !in f.competiciones }.map { Elemento(it.id, it.nombre) },
-                        0, { f = f.copy(competiciones = f.competiciones + it) })
                 }
             }
         },
         confirmButton = { TextButton({ vm.hacer(cerrar) { vm.casos.catalogo.guardar(f) } }) { Text("Guardar") } },
         dismissButton = { TextButton(cerrar) { Text("Cancelar") } },
     )
+}
+
+/**
+ * Agregar o editar un equipo en hoja alta: buscador y lista desplazable de
+ * competiciones con casillas, contador de seleccionadas y crear una
+ * competición nueva sin salir. Escala con muchas competiciones.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
+    var f by remember { mutableStateOf(base) }
+    var texto by remember { mutableStateOf("") }
+    var creando by remember { mutableStateOf(false) }
+    var nombreNueva by remember { mutableStateOf("") }
+    val comps = vm.fichas.filter { it.lista == Lista.COMPETICION && it.deporteId == f.deporteId }
+    val visibles = comps.filter { normalizar(texto) in normalizar(it.nombre) }
+    ModalBottomSheet(onDismissRequest = cerrar) {
+        Column(
+            Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(if (base.id == 0L) "Agregar equipo" else "Editar equipo", fontSize = 22.sp)
+            OutlinedTextField(
+                f.nombre, { f = f.copy(nombre = it.take(60)) },
+                Modifier.fillMaxWidth(), label = { Text("Nombre") }, singleLine = true,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    texto, { texto = it }, Modifier.weight(1f),
+                    placeholder = { Text("Buscar competición") }, singleLine = true, shape = FormaCampo,
+                )
+                Text(
+                    if (f.competiciones.size == 1) "1 seleccionada" else "${f.competiciones.size} seleccionadas",
+                    fontSize = 13.sp,
+                )
+            }
+            LazyColumn(Modifier.weight(1f)) {
+                if (visibles.isEmpty()) item { Text("No hay competiciones.") }
+                items(visibles, key = { it.id }) { c ->
+                    val marcada = c.id in f.competiciones
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            f = f.copy(competiciones = if (marcada) f.competiciones - c.id else f.competiciones + c.id)
+                        }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(c.nombre, Modifier.weight(1f), fontSize = 16.sp)
+                        Checkbox(marcada, {
+                            f = f.copy(competiciones = if (it) f.competiciones + c.id else f.competiciones - c.id)
+                        })
+                    }
+                }
+            }
+            if (creando) Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    nombreNueva, { nombreNueva = it.take(60) }, Modifier.weight(1f),
+                    label = { Text("Nueva competición") }, singleLine = true,
+                )
+                Button({
+                    val nombre = nombreNueva.trim()
+                    if (nombre.isNotEmpty()) vm.hacer {
+                        val igual = vm.casos.catalogo.ver().firstOrNull {
+                            it.lista == Lista.COMPETICION && it.deporteId == f.deporteId &&
+                                normalizar(it.nombre) == normalizar(nombre)
+                        }
+                        if (igual == null) vm.casos.catalogo.guardar(Ficha(0, Lista.COMPETICION, nombre, f.deporteId))
+                        val creada = vm.casos.catalogo.ver().first {
+                            it.lista == Lista.COMPETICION && it.deporteId == f.deporteId &&
+                                normalizar(it.nombre) == normalizar(nombre)
+                        }
+                        f = f.copy(competiciones = f.competiciones + creada.id)
+                        nombreNueva = ""
+                        creando = false
+                    }
+                }) { Text("Agregar") }
+            } else TextButton({ creando = true }) { Text("+ Nueva competición") }
+            Row(Modifier.fillMaxWidth(), Arrangement.End) {
+                TextButton(cerrar) { Text("Cancelar") }
+                TextButton({ vm.hacer(cerrar) { vm.casos.catalogo.guardar(f) } }) { Text("Guardar") }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
 }
 
 @Composable

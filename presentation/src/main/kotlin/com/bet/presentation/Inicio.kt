@@ -41,12 +41,12 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
         Column {
             Surface(color = MaterialTheme.colorScheme.primary) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, bottom = 12.dp, end = 8.dp),
+                    Modifier.fillMaxWidth().padding(start = 20.dp, top = 16.dp, bottom = 18.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("${r.cuenta.nombre} · ${b.moneda}", fontSize = 14.sp)
-                        Text(b.saldo.texto(), fontSize = if (vm.verGrafico) 24.sp else 36.sp)
+                        Text(b.saldo.texto(), fontSize = if (vm.verGrafico) 28.sp else 40.sp)
                         if (b.saldo.centimos < 0) Text("Saldo negativo", fontSize = 12.sp)
                     }
                     // Icono grande sin círculo; el área táctil sigue siendo amplia.
@@ -63,7 +63,7 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
                     }
                 }
             }
-            if (vm.verGrafico) Column(Modifier.padding(12.dp)) {
+            if (vm.verGrafico) Column(Modifier.padding(16.dp)) {
                 val hoy = LocalDate.now()
                 val recortados = recortar(vm.evolucion, vm.diasGrafico, hoy)
                 // La línea llega hasta hoy aunque el último cambio sea anterior.
@@ -123,7 +123,7 @@ private fun Grafico(puntos: List<Punto>) {
             }
         }
         Canvas(
-            Modifier.fillMaxWidth().height(150.dp)
+            Modifier.fillMaxWidth().height(174.dp)
                 .onSizeChanged { tamano = it }
                 .pointerInput(puntos) { detectTapGestures { elegir(it.x) } }
                 .pointerInput(puntos) {

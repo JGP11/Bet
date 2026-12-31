@@ -19,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -103,38 +106,38 @@ fun Periodos(dias: Int, elegir: (Int) -> Unit) = Row(horizontalArrangement = Arr
 }
 
 /**
- * Tipo de deporte: dos tarjetas del mismo tamaño, sin subtítulos.
+ * Tipo de deporte: control segmentado tipo switch, solo iconos.
  * Enfrentamiento lleva dos banderas enfrentadas; varios, el icono users.
+ * El nombre va como descripción accesible, sin texto visible.
  */
 @Composable
 fun TiposDeporte(elegido: TipoEvento?, habilitado: Boolean = true, elegir: (TipoEvento) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(
-            TipoEvento.ENFRENTAMIENTO to "Enfrentamiento",
-            TipoEvento.VARIOS_PARTICIPANTES to "Varios participantes",
-        ).forEach { (tipo, nombre) ->
-            val activa = elegido == tipo
-            Surface(
-                Modifier.weight(1f).height(104.dp)
-                    .border(
-                        if (activa) 1.5.dp else 1.dp,
-                        if (activa) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        RoundedCornerShape(16.dp),
-                    )
-                    .clickable(enabled = habilitado) { elegir(tipo) },
-                shape = RoundedCornerShape(16.dp),
-                color = if (activa) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-            ) {
-                Column(
-                    Modifier.fillMaxSize().padding(10.dp),
-                    Arrangement.Center, Alignment.CenterHorizontally,
+    Surface(
+        Modifier.fillMaxWidth().graphicsLayer(alpha = if (habilitado) 1f else 0.5f),
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Row(Modifier.padding(4.dp)) {
+            listOf(
+                TipoEvento.ENFRENTAMIENTO to "Enfrentamiento",
+                TipoEvento.VARIOS_PARTICIPANTES to "Varios participantes",
+            ).forEach { (tipo, nombre) ->
+                val activa = elegido == tipo
+                val tinte = if (activa) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                Surface(
+                    Modifier.weight(1f).height(48.dp)
+                        .semantics { contentDescription = nombre; selected = activa }
+                        .clickable(enabled = habilitado) { elegir(tipo) },
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (activa) MaterialTheme.colorScheme.primary else Color.Transparent,
                 ) {
-                    if (tipo == TipoEvento.ENFRENTAMIENTO) Row {
-                        Icon(IconoBandera, null, Modifier.size(30.dp))
-                        Icon(IconoBandera, null, Modifier.size(30.dp).graphicsLayer(scaleX = -1f))
-                    } else Icon(IconoParticipantes, null, Modifier.size(30.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text(nombre, fontSize = 15.sp)
+                    Box(contentAlignment = Alignment.Center) {
+                        if (tipo == TipoEvento.ENFRENTAMIENTO) Row {
+                            Icon(IconoBandera, null, Modifier.size(26.dp), tint = tinte)
+                            Icon(IconoBandera, null, Modifier.size(26.dp).graphicsLayer(scaleX = -1f), tint = tinte)
+                        } else Icon(IconoParticipantes, null, Modifier.size(26.dp), tint = tinte)
+                    }
                 }
             }
         }

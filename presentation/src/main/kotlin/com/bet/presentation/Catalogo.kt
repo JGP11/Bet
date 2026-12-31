@@ -170,7 +170,7 @@ private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
 }
 
 /**
- * Agregar o editar un equipo en hoja alta: buscador y lista desplazable de
+ * Agregar o editar un equipo en hoja de alto según contenido: buscador y lista desplazable de
  * competiciones con casillas, contador de seleccionadas y crear una
  * competición nueva sin salir. Escala con muchas competiciones.
  */
@@ -183,9 +183,9 @@ private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
     var nombreNueva by remember { mutableStateOf("") }
     val comps = vm.fichas.filter { it.lista == Lista.COMPETICION && it.deporteId == f.deporteId }
     val visibles = comps.filter { normalizar(texto) in normalizar(it.nombre) }
-    ModalBottomSheet(onDismissRequest = cerrar) {
+    ModalBottomSheet(onDismissRequest = cerrar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
-            Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(if (base.id == 0L) "Agregar equipo" else "Editar equipo", fontSize = 22.sp)
@@ -193,17 +193,17 @@ private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
                 f.nombre, { f = f.copy(nombre = it.take(60)) },
                 Modifier.fillMaxWidth(), label = { Text("Nombre") }, singleLine = true,
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    texto, { texto = it }, Modifier.weight(1f),
-                    placeholder = { Text("Buscar competición") }, singleLine = true, shape = FormaCampo,
-                )
-                Text(
-                    if (f.competiciones.size == 1) "1 seleccionada" else "${f.competiciones.size} seleccionadas",
-                    fontSize = 13.sp,
-                )
-            }
-            LazyColumn(Modifier.weight(1f)) {
+            OutlinedTextField(
+                texto, { texto = it }, Modifier.fillMaxWidth(),
+                placeholder = { Text("Buscar competición") }, singleLine = true, shape = FormaCampo,
+            )
+            Text(
+                if (f.competiciones.size == 1) "1 seleccionada" else "${f.competiciones.size} seleccionadas",
+                Modifier.fillMaxWidth(), fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            )
+            // Alto según contenido; con muchas competiciones crece hasta
+            // este máximo y la lista se desplaza.
+            LazyColumn(Modifier.heightIn(max = 300.dp)) {
                 if (visibles.isEmpty()) item { Text("No hay competiciones.") }
                 items(visibles, key = { it.id }) { c ->
                     val marcada = c.id in f.competiciones

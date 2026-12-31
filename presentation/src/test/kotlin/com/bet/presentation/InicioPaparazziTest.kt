@@ -67,10 +67,12 @@ private class AccesoEjemplo : Acceso {
     override fun respaldado() {}
 }
 
-private class PrefsEjemplo : Preferencias {
+private class PrefsEjemplo(private val grafico: Boolean) : Preferencias {
     override fun cuentaInicio() = 1L
     override fun monedaInicio() = "USD"
     override fun elegirInicio(cuentaId: Long, moneda: String) {}
+    override fun verGrafico() = grafico
+    override fun diasGrafico() = 30
 }
 
 private class CatalogoEjemplo : CatalogoRepositorio {
@@ -83,9 +85,12 @@ class InicioPaparazziTest {
     @get:Rule
     val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6)
 
-    @Test
-    fun inicio() {
-        val vm = BetViewModel(Casos(RepoEjemplo(), AccesoEjemplo(), PrefsEjemplo(), CatalogoEjemplo()))
+    @Test fun inicio() = captura(grafico = true)
+
+    @Test fun inicioSinGrafico() = captura(grafico = false)
+
+    private fun captura(grafico: Boolean) {
+        val vm = BetViewModel(Casos(RepoEjemplo(), AccesoEjemplo(), PrefsEjemplo(grafico), CatalogoEjemplo()))
         // Estado ya cargado, el mismo que producirían los datos de ejemplo.
         vm.cuentas = listOf(
             ResumenCuenta(
@@ -95,11 +100,15 @@ class InicioPaparazziTest {
             )
         )
         vm.fichas = fichasEjemplo
-        vm.apuestas = Apuestas(listOf(boletoEjemplo), mapOf(1L to eventoEjemplo))
+        val boletos = (1L..5L).map { boletoEjemplo.copy(id = it) }
+        vm.apuestas = Apuestas(boletos, mapOf(1L to eventoEjemplo))
         vm.evolucion = listOf(
-            Punto(LocalDate.of(2026, 12, 1), Dinero(23700)),
+            Punto(LocalDate.of(2026, 12, 1), Dinero(18000)),
+            Punto(LocalDate.of(2026, 12, 10), Dinero(19500)),
+            Punto(LocalDate.of(2026, 12, 18), Dinero(19000)),
             Punto(LocalDate.of(2026, 12, 28), Dinero(21700)),
         )
+        vm.rendimiento = 18.7
         paparazzi.snapshot {
             MaterialTheme(colorScheme = colores(Grafito)) {
                 Surface(Modifier.fillMaxSize(), color = Fondo) {

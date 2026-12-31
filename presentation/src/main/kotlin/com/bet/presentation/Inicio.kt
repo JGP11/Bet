@@ -1,26 +1,30 @@
 package com.bet.presentation
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bet.domain.*
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
-import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
-import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.marker.rememberDefaultCartesianMarker
-import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
-import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
-import com.patrykandpatrick.vico.compose.m3.common.rememberM3VicoTheme
-import com.patrykandpatrick.vico.compose.common.ProvideVicoTheme
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+
+private val formatoFecha = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es"))
 
 @Composable
 fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
@@ -30,73 +34,147 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
         Text("Crea tu primera cuenta en Ajustes, en Cuentas.")
         return
     }
-    var dias by rememberSaveable { mutableStateOf(0) }
-    // El icono cambia entre saldo y gráfico en el mismo panel.
+    // El gráfico vive dentro del panel y se puede ocultar; la elección y el
+    // periodo se recuerdan. Cerrado, la pantalla se rellena con más registros.
     Surface(Modifier.fillMaxWidth(), shape = FormaCampo, color = MaterialTheme.colorScheme.surface) {
         Column {
             Surface(color = MaterialTheme.colorScheme.primary) {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, bottom = 12.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text("${r.cuenta.nombre} · ${b.moneda}", fontSize = 14.sp)
                         Text(b.saldo.texto(), fontSize = if (vm.verGrafico) 24.sp else 36.sp)
                         if (b.saldo.centimos < 0) Text("Saldo negativo", fontSize = 12.sp)
                     }
-                    IconButton({ vm.alternarGrafico() }) {
-                        Icon(if (vm.verGrafico) IconoDinero else IconoGrafico, if (vm.verGrafico) "Ver saldo" else "Ver gráfico")
+                    Column(horizontalAlignment = Alignment.End) {
+                        // Solo el número, en la esquina: variación del periodo marcado.
+                        vm.rendimiento?.let { Metrica(it) }
+                        IconButton({ vm.alternarGrafico() }) {
+                            Icon(
+                                if (vm.verGrafico) IconoDinero else IconoGrafico,
+                                if (vm.verGrafico) "Ocultar gráfico" else "Ver gráfico",
+                            )
+                        }
                     }
                 }
             }
             if (vm.verGrafico) Column(Modifier.padding(12.dp)) {
-                val puntos = recortar(vm.evolucion, dias, LocalDate.now())
+                val hoy = LocalDate.now()
+                val recortados = recortar(vm.evolucion, vm.diasGrafico, hoy)
+                // La línea llega hasta hoy aunque el último cambio sea anterior.
+                val puntos = if (recortados.isNotEmpty() && recortados.last().fecha < hoy)
+                    recortados + Punto(hoy, recortados.last().saldo) else recortados
                 if (puntos.size > 1) Grafico(puntos) else Text("Aún no hay actividad.")
-                Periodos(dias) { dias = it }
+                Periodos(vm.diasGrafico) { vm.elegirDiasGrafico(it) }
             }
         }
     }
-    val ultimas = vm.apuestas.boletos.take(3)
+    val ultimas = vm.apuestas.boletos.take(if (vm.verGrafico) 3 else 5)
     if (ultimas.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text("Últimas apuestas")
         TextButton(verTodas) { Text("Ver todas") }
     }
-    ultimas.forEach { Ultima(vm, it) { abrir(it.id) } }
+    ultimas.forEach { Boletin(vm, it) { abrir(it.id) } }
 }
 
-/** El retorno posible es lo principal. */
+/** +18,7 % en verde si sube, −4,2 % en rojo apagado si baja. */
 @Composable
-private fun Ultima(vm: BetViewModel, a: Boleto, alTocar: () -> Unit) {
-    fun n(id: Long?) = vm.fichas.firstOrNull { it.id == id }?.nombre.orEmpty()
-    val eventos = a.selecciones.map { it.eventoId }.distinct()
-    val e = vm.apuestas.eventos[eventos.firstOrNull()]
-    val titulo = if (eventos.size > 1) "Combinada · ${eventos.size} eventos" else e?.nombre ?: "${n(e?.visitanteId)} @ ${n(e?.localId)}"
-    Surface(Modifier.fillMaxWidth().clickable(onClick = alTocar), shape = FormaCampo, color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text(titulo, Modifier.weight(1f), fontSize = 13.sp, maxLines = 1)
-                Text("Pendiente", fontSize = 12.sp)
-            }
-            Text("${retornoPosible(a.monto, a.cuotaTotal, a.esGratis).texto()} ${a.moneda}", fontSize = 22.sp)
-            val mercados = if (a.selecciones.size == 1) "1 mercado" else "${a.selecciones.size} mercados"
-            Text("${a.monto.texto()} a cuota ${a.cuotaTotal.toPlainString()} · $mercados", fontSize = 12.sp)
-        }
+private fun Metrica(porcentaje: Double) {
+    val oscuro = sobre(MaterialTheme.colorScheme.primary) == Color.White
+    val color = when {
+        porcentaje > 0 -> if (oscuro) GananciaClaro else Ganancia
+        porcentaje < 0 -> if (oscuro) PerdidaClaro else Perdida
+        else -> MaterialTheme.colorScheme.onPrimary
     }
+    val numero = String.format(Locale.forLanguageTag("es"), "%.1f", abs(porcentaje))
+    val signo = if (porcentaje > 0) "+" else if (porcentaje < 0) "−" else ""
+    Text("$signo$numero%", fontSize = 17.sp, color = color)
 }
 
-/** Gráfico de Vico; al tocar un punto muestra su valor. */
+/**
+ * Línea suavizada con área plana translúcida y fechas, dibujada con Canvas:
+ * la escala es el rango de los datos con margen, sin eje desde cero que
+ * aplaste la línea. Al tocar o arrastrar se marca el punto con fecha y saldo.
+ */
 @Composable
 private fun Grafico(puntos: List<Punto>) {
-    val modelo = remember { CartesianChartModelProducer() }
-    LaunchedEffect(puntos) {
-        modelo.runTransaction { lineModel { series(puntos.map { it.saldo.centimos / 100.0 }) } }
+    val linea = MaterialTheme.colorScheme.primary
+    var elegido by remember(puntos) { mutableStateOf<Int?>(null) }
+    var tamano by remember { mutableStateOf(IntSize.Zero) }
+
+    fun coordenadas(size: IntSize): List<Offset> {
+        val margen = 8f
+        val ancho = (size.width - margen * 2).coerceAtLeast(1f)
+        val alto = (size.height - margen * 2).coerceAtLeast(1f)
+        val desde = puntos.first().fecha.toEpochDay()
+        val span = (puntos.last().fecha.toEpochDay() - desde).coerceAtLeast(1)
+        var minimo = puntos.minOf { it.saldo.centimos }.toDouble()
+        var maximo = puntos.maxOf { it.saldo.centimos }.toDouble()
+        val holgura = ((maximo - minimo) * 0.1).coerceAtLeast(100.0)
+        minimo -= holgura; maximo += holgura
+        return puntos.map {
+            Offset(
+                margen + ancho * (it.fecha.toEpochDay() - desde) / span,
+                margen + alto * (1 - (it.saldo.centimos - minimo) / (maximo - minimo)).toFloat(),
+            )
+        }
     }
-    ProvideVicoTheme(rememberM3VicoTheme()) {
-        CartesianChartHost(
-            rememberCartesianChart(
-                rememberLineCartesianLayer(),
-                startAxis = VerticalAxis.rememberStart(),
-                marker = rememberDefaultCartesianMarker(rememberTextComponent()),
-            ),
-            modelo,
-            Modifier.fillMaxWidth().height(150.dp),
-        )
+    fun elegir(x: Float) {
+        if (tamano == IntSize.Zero) return
+        val pts = coordenadas(tamano)
+        elegido = pts.indices.minByOrNull { abs(pts[it].x - x) }
+    }
+
+    Column {
+        Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterEnd) {
+            elegido?.let {
+                Text("${puntos[it].fecha.format(formatoFecha)} · ${puntos[it].saldo.texto()}", fontSize = 12.sp)
+            }
+        }
+        Canvas(
+            Modifier.fillMaxWidth().height(150.dp)
+                .onSizeChanged { tamano = it }
+                .pointerInput(puntos) { detectTapGestures { elegir(it.x) } }
+                .pointerInput(puntos) {
+                    detectHorizontalDragGestures { cambio, _ -> elegir(cambio.position.x) }
+                },
+        ) {
+            val pts = coordenadas(IntSize(size.width.toInt(), size.height.toInt()))
+            // Curva suavizada (Catmull-Rom) entre los puntos reales.
+            val camino = Path().apply {
+                moveTo(pts.first().x, pts.first().y)
+                for (i in 0 until pts.size - 1) {
+                    val p0 = pts.getOrElse(i - 1) { pts[i] }
+                    val p1 = pts[i]
+                    val p2 = pts[i + 1]
+                    val p3 = pts.getOrElse(i + 2) { p2 }
+                    cubicTo(
+                        p1.x + (p2.x - p0.x) / 6, p1.y + (p2.y - p0.y) / 6,
+                        p2.x - (p3.x - p1.x) / 6, p2.y - (p3.y - p1.y) / 6,
+                        p2.x, p2.y,
+                    )
+                }
+            }
+            val area = Path().apply {
+                addPath(camino)
+                lineTo(pts.last().x, size.height)
+                lineTo(pts.first().x, size.height)
+                close()
+            }
+            drawPath(area, linea.copy(alpha = 0.12f))
+            drawPath(camino, linea, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+            drawCircle(linea, radius = 4.dp.toPx(), center = pts.last())
+            elegido?.let { i ->
+                drawCircle(linea, radius = 5.dp.toPx(), center = pts[i])
+                drawCircle(Color.White, radius = 2.5.dp.toPx(), center = pts[i])
+            }
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Text(puntos.first().fecha.format(formatoFecha), fontSize = 11.sp)
+            if (puntos.size > 2) Text(puntos[puntos.size / 2].fecha.format(formatoFecha), fontSize = 11.sp)
+            Text(puntos.last().fecha.format(formatoFecha), fontSize = 11.sp)
+        }
     }
 }

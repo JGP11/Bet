@@ -10,8 +10,6 @@ android {
     buildFeatures { compose = true }
 }
 dependencies {
-    implementation("com.patrykandpatrick.vico:compose:3.3.1")
-    implementation("com.patrykandpatrick.vico:compose-m3:3.3.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation(project(":domain"))

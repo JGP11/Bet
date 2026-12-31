@@ -102,3 +102,61 @@ fun recortar(puntos: List<Punto>, dias: Int, hoy: java.time.LocalDate): List<Pun
 
 fun enPeriodo(fecha: java.time.LocalDate?, dias: Int, hoy: java.time.LocalDate) =
     dias == 0 || (fecha != null && fecha >= hoy.minusDays(dias - 1L))
+
+/**
+ * Variación porcentual del periodo, como la de un índice: cuánto creció el
+ * dinero apostando, sin contar depósitos ni retiros como ganancia.
+ *
+ * Fórmula (Modified Dietz): ganancia = saldoFinal − saldoInicial − flujos,
+ * donde flujos es depósitos menos retiros del periodo. La base es el saldo
+ * inicial más cada flujo ponderado por la fracción del periodo que estuvo
+ * dentro (un depósito del último día casi no pesa). Devuelve el porcentaje
+ * (18.7 es +18,7 %) o null si la base no es positiva: sin capital no hay
+ * porcentaje honesto que mostrar.
+ */
+fun variacionPorcentual(
+    saldoInicial: Dinero,
+    flujos: List<Pair<LocalDate, Dinero>>,
+    saldoFinal: Dinero,
+    desde: LocalDate,
+    hoy: LocalDate,
+): Double? {
+    val totalDias = (hoy.toEpochDay() - desde.toEpochDay()).coerceAtLeast(1)
+    val neto = flujos.sumOf { it.second.centimos }
+    val base = saldoInicial.centimos + flujos.sumOf { (fecha, monto) ->
+        val dentro = (hoy.toEpochDay() - fecha.toEpochDay()).coerceIn(0, totalDias)
+        monto.centimos * dentro.toDouble() / totalDias
+    }
+    if (base <= 0) return null
+    val ganancia = saldoFinal.centimos - saldoInicial.centimos - neto
+    return ganancia * 100.0 / base
+}
+
+/** La métrica de Inicio para el periodo elegido; dias = 0 es todo. */
+class VerRendimiento(private val repo: Repositorio) {
+    suspend operator fun invoke(cuentaId: Long, moneda: String, dias: Int, hoy: LocalDate = LocalDate.now()): Double? {
+        val movimientos = repo.movimientos().filter { it.cuentaId == cuentaId && it.moneda == moneda }
+        val boletos = repo.boletos().filter { it.cuentaId == cuentaId && it.moneda == moneda && !it.eliminado }
+        if (movimientos.isEmpty() && boletos.isEmpty()) return null
+        val primera = (movimientos.mapNotNull { it.fecha?.toLocalDate() } +
+            boletos.mapNotNull { it.creado?.toLocalDate() }).minOrNull() ?: hoy
+        val desde = if (dias == 0) primera else hoy.minusDays(dias - 1L)
+        // Saldo con el que empieza el periodo: todo lo anterior a `desde`.
+        // Los cambios sin fecha cuentan como anteriores, igual que en la evolución.
+        fun saldoHasta(limite: LocalDate?): Dinero {
+            var total = 0L
+            movimientos.filter { limite == null || (it.fecha?.toLocalDate()?.isBefore(limite) ?: true) }
+                .forEach { total += if (it.tipo == Movimiento.Tipo.DEPOSITO) it.monto.centimos else -it.monto.centimos }
+            boletos.filter { limite == null || (it.creado?.toLocalDate()?.isBefore(limite) ?: true) }
+                .forEach { total += (it.retorno()?.centimos ?: 0) - it.montoPropio().centimos }
+            return Dinero(total)
+        }
+        val flujos = movimientos
+            .filter { it.fecha?.toLocalDate()?.let { f -> !f.isBefore(desde) } == true }
+            .map {
+                it.fecha!!.toLocalDate() to
+                    Dinero(if (it.tipo == Movimiento.Tipo.DEPOSITO) it.monto.centimos else -it.monto.centimos)
+            }
+        return variacionPorcentual(saldoHasta(desde), flujos, saldoHasta(null), desde, hoy)
+    }
+}

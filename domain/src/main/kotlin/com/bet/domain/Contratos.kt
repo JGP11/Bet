@@ -43,6 +43,9 @@ interface Preferencias {
     fun guardarColor(color: Int) {}
     fun verGrafico(): Boolean = false
     fun guardarVerGrafico(ver: Boolean) {}
+    /** Periodo del gráfico de Inicio: 7, 30 o 0 (todo). */
+    fun diasGrafico(): Int = 0
+    fun guardarDiasGrafico(dias: Int) {}
 }
 
 /** Acepta "10", "10,5" o "10.50"; null si no es un importe positivo. */

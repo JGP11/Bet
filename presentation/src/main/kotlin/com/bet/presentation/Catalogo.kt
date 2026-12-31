@@ -98,7 +98,7 @@ private fun Fila(vm: BetViewModel, f: Ficha) {
                 DropdownMenuItem({ Text("Unir con…") }, { menu = false; unir = true })
                 DropdownMenuItem({ Text(if (f.oculto) "Mostrar" else "Ocultar") },
                     { menu = false; vm.hacer { vm.casos.catalogo.guardar(f.copy(oculto = !f.oculto)) } })
-                DropdownMenuItem({ Text("Eliminar") }, { menu = false; borrar = true })
+                DropdownMenuItem({ Text("Eliminar", color = Perdida) }, { menu = false; borrar = true })
             }
         }
     }

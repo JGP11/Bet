@@ -89,7 +89,7 @@ fun Principal(vm: BetViewModel) {
                         opciones = false
                         b?.let { editarBoleto(vm, it, -1); ruta = "apuesta" }
                     })
-                    DropdownMenuItem({ Text("Eliminar boleto") }, { opciones = false; quitar = true })
+                    DropdownMenuItem({ Text("Eliminar boleto", color = Perdida) }, { opciones = false; quitar = true })
                 }
                 if (quitar && b != null) Confirmar("¿Eliminar esta apuesta? El monto vuelve al saldo.", { quitar = false }) {
                     vm.hacer({ ruta = "" }) { vm.casos.borrarApuesta(b) }
@@ -103,7 +103,7 @@ fun Principal(vm: BetViewModel) {
                         menu = false
                         r?.let { vm.hacer { vm.casos.quitarMoneda(it.cuenta, vm.monedaAbierta) } }
                     })
-                    DropdownMenuItem({ Text("Eliminar cuenta") }, { menu = false; borrar = true })
+                    DropdownMenuItem({ Text("Eliminar cuenta", color = Perdida) }, { menu = false; borrar = true })
                 }
             }
         }

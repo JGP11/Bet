@@ -307,9 +307,9 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
     }
 }
 
-/** Boleto con talón lateral. */
+/** Boleto con talón lateral; el mismo en Registros, Inicio y el detalle. */
 @Composable
-private fun Boletin(vm: BetViewModel, b: Boleto, alTocar: (() -> Unit)?) {
+fun Boletin(vm: BetViewModel, b: Boleto, alTocar: (() -> Unit)?) {
     val cuenta = vm.cuentas.firstOrNull { it.cuenta.id == b.cuentaId }?.cuenta?.nombre.orEmpty()
     val n = b.selecciones.size
     val tipo = if (n == 1) "Simple" else if (b.selecciones.map { it.eventoId }.distinct().size == 1) "Partido" else "Comb."
@@ -325,9 +325,14 @@ private fun Boletin(vm: BetViewModel, b: Boleto, alTocar: (() -> Unit)?) {
                 Text("×$n", fontSize = 22.sp, color = MaterialTheme.colorScheme.onPrimary)
                 Text(tipo, fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimary)
             }
-            val linea = MaterialTheme.colorScheme.outline
-            Box(Modifier.width(2.dp).fillMaxHeight().drawBehind {
-                drawLine(linea, Offset(0f, 0f), Offset(0f, size.height), 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f)))
+            // Costura del talón: punteado grueso y oscuro, de borde a borde.
+            val linea = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+            Box(Modifier.width(12.dp).fillMaxHeight().drawBehind {
+                drawLine(
+                    linea, Offset(size.width / 2, 6.dp.toPx()), Offset(size.width / 2, size.height - 6.dp.toPx()),
+                    strokeWidth = 3.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())),
+                )
             })
             Column(Modifier.weight(1f).padding(14.dp), Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {

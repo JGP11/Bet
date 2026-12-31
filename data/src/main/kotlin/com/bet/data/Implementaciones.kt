@@ -249,6 +249,8 @@ class AccesoLocal(context: Context) : Acceso, Preferencias {
     override fun guardarColor(color: Int) { p.edit().putInt("color", color).apply() }
     override fun verGrafico() = p.getBoolean("grafico", false)
     override fun guardarVerGrafico(ver: Boolean) { p.edit().putBoolean("grafico", ver).apply() }
+    override fun diasGrafico() = p.getInt("graficoDias", 0)
+    override fun guardarDiasGrafico(dias: Int) { p.edit().putInt("graficoDias", dias).apply() }
     override fun cuentaInicio() = p.getLong("inicio", 0L)
     override fun monedaInicio() = p.getString("moneda", "").orEmpty()
     override fun elegirInicio(cuentaId: Long, moneda: String) {

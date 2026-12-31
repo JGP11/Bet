@@ -57,9 +57,12 @@ fun Linea(vm: BetViewModel, m: Movimiento) {
                 Text((if (deposito) "+" else "−") + m.monto.texto())
             }
         }
-        DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem({ Text("Editar") }, { menu = false; editar = true })
-            DropdownMenuItem({ Text("Eliminar") }, { menu = false; borrar = true })
+        // Anclado al borde derecho de la tarjeta, no al izquierdo.
+        Box(Modifier.align(Alignment.TopEnd)) {
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("Editar") }, { menu = false; editar = true })
+                DropdownMenuItem({ Text("Eliminar", color = Perdida) }, { menu = false; borrar = true })
+            }
         }
     }
     if (editar) EditorMovimiento(vm, m) { editar = false }

@@ -47,12 +47,14 @@ fun Selector(
         onDismissRequest = { abierto = false },
         modifier = Modifier.imePadding(),
     ) {
-        Column(Modifier.fillMaxHeight(0.5f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+        // Filas de 52dp: título + buscador + 3 sugerencias + "+ Agregar"
+        // caben en media pantalla sin hacer scroll.
+        Column(Modifier.fillMaxHeight(0.5f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
             Text(etiqueta, fontSize = 20.sp)
-            OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().padding(vertical = 6.dp),
                 placeholder = { Text("Buscar") }, singleLine = true, shape = FormaCampo)
             opciones.filter { normalizar(texto) in normalizar(it.nombre) }.take(3).forEach { o ->
-                Box(Modifier.fillMaxWidth().height(AltoEstandar).clickable { elegir(o.id); abierto = false }, contentAlignment = Alignment.CenterStart) { Text(o.nombre, fontSize = 17.sp) }
+                Box(Modifier.fillMaxWidth().height(52.dp).clickable { elegir(o.id); abierto = false }, contentAlignment = Alignment.CenterStart) { Text(o.nombre, fontSize = 17.sp) }
                 HorizontalDivider()
             }
             val repetido = opciones.any { normalizar(it.nombre) == normalizar(texto) }

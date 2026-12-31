@@ -152,7 +152,7 @@ fun TiposDeporte(elegido: TipoEvento?, habilitado: Boolean = true, elegir: (Tipo
                         shape = RoundedCornerShape(9.dp),
                         color = if (activa) MaterialTheme.colorScheme.primary else Color.Transparent,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             if (tipo == TipoEvento.ENFRENTAMIENTO) Row {
                                 Icon(IconoBandera, null, Modifier.size(20.dp), tint = tinte)
                                 Icon(IconoBandera, null, Modifier.size(20.dp).graphicsLayer(scaleX = -1f), tint = tinte)

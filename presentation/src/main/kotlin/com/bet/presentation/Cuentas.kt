@@ -38,7 +38,7 @@ fun Cuentas(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
     var nueva by remember { mutableStateOf(false) }
     vm.cuentas.take(3).forEach { r -> FilaCuenta(r, abrir) }
     if (vm.cuentas.size > 3) TextButton(verTodas, Modifier.fillMaxWidth()) { Text("Ver todas (${vm.cuentas.size})") }
-    Button({ nueva = true }, Modifier.fillMaxWidth().height(AltoEstandar)) { Text("Nueva cuenta") }
+    Button({ nueva = true }, Modifier.fillMaxWidth()) { Text("Nueva cuenta") }
     if (nueva) Formulario("Nueva cuenta", listOf("Casa", "Moneda (USD, BS…)"), listOf("", ""), false, { nueva = false }) { v ->
         vm.hacer({ nueva = false }) { vm.casos.guardarCuenta(Cuenta(0, v[0], listOf(v[1]))) }
     }

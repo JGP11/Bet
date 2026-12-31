@@ -2,7 +2,6 @@ package com.bet.presentation
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -47,26 +46,20 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("${r.cuenta.nombre} · ${b.moneda}", fontSize = 14.sp)
-                        Row {
-                            Text(b.saldo.texto(), fontSize = if (vm.verGrafico) 24.sp else 36.sp)
-                            // Solo el número, chiquito arriba al lado del saldo.
-                            vm.rendimiento?.let { Metrica(it) }
-                        }
+                        Text(b.saldo.texto(), fontSize = if (vm.verGrafico) 24.sp else 36.sp)
                         if (b.saldo.centimos < 0) Text("Saldo negativo", fontSize = 12.sp)
                     }
-                    Surface(
+                    // Icono grande sin círculo; el área táctil sigue siendo amplia.
+                    Box(
                         Modifier.size(52.dp).clickable { vm.alternarGrafico() },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                if (vm.verGrafico) IconoBilletera else IconoGrafico,
-                                if (vm.verGrafico) "Ocultar gráfico" else "Ver gráfico",
-                                Modifier.size(28.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        }
+                        Icon(
+                            if (vm.verGrafico) IconoBilletera else IconoGrafico,
+                            if (vm.verGrafico) "Ocultar gráfico" else "Ver gráfico",
+                            Modifier.size(30.dp),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                        )
                     }
                 }
             }
@@ -87,20 +80,6 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
         TextButton(verTodas) { Text("Ver todas") }
     }
     ultimas.forEach { Boletin(vm, it) { abrir(it.id) } }
-}
-
-/** +18,7 % en verde si sube, −4,2 % en rojo apagado si baja. */
-@Composable
-private fun Metrica(porcentaje: Double) {
-    val oscuro = sobre(MaterialTheme.colorScheme.primary) == Color.White
-    val color = when {
-        porcentaje > 0 -> if (oscuro) GananciaClaro else Ganancia
-        porcentaje < 0 -> if (oscuro) PerdidaClaro else Perdida
-        else -> MaterialTheme.colorScheme.onPrimary
-    }
-    val numero = String.format(Locale.forLanguageTag("es"), "%.1f", abs(porcentaje))
-    val signo = if (porcentaje > 0) "+" else if (porcentaje < 0) "−" else ""
-    Text("$signo$numero%", Modifier.padding(start = 6.dp, top = 4.dp), fontSize = 13.sp, color = color)
 }
 
 /**

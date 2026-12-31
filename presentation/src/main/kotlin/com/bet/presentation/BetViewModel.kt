@@ -19,8 +19,6 @@ class BetViewModel(val casos: Casos) : ViewModel() {
     private var pagina = 1
     private var filas = 30
     var evolucion by mutableStateOf(listOf<Punto>()); internal set
-    /** Variación porcentual del periodo del gráfico; null si no hay base. */
-    var rendimiento by mutableStateOf<Double?>(null); internal set
     var color by mutableStateOf(casos.color()); private set
     var verGrafico by mutableStateOf(casos.verGrafico()); internal set
     var diasGrafico by mutableStateOf(casos.diasGrafico()); private set
@@ -73,7 +71,6 @@ class BetViewModel(val casos: Casos) : ViewModel() {
                 val inicio = cuentas.firstOrNull { it.enInicio }
                 val billetera = inicio?.billeteras?.firstOrNull { it.enInicio }
                 evolucion = billetera?.let { casos.verEvolucion(inicio!!.cuenta.id, it.moneda) }.orEmpty()
-                rendimiento = billetera?.let { casos.verRendimiento(inicio!!.cuenta.id, it.moneda, diasGrafico) }
                 alTerminar()
             } catch (e: Exception) {
                 aviso = e.message ?: "No se pudo completar"

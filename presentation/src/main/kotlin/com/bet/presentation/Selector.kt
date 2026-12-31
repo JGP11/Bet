@@ -29,10 +29,10 @@ fun Selector(
     var abierto by remember { mutableStateOf(false) }
     var texto by remember { mutableStateOf("") }
     Surface(
-        onClick = { texto = ""; abierto = true }, enabled = activo, modifier = Modifier.fillMaxWidth().height(AltoEstandar), shape = FormaCampo,
+        onClick = { texto = ""; abierto = true }, enabled = activo, modifier = Modifier.fillMaxWidth(), shape = FormaCampo,
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
-        Row(Modifier.fillMaxHeight().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).alpha(if (activo) 1f else 0.4f)) {
                 Text(etiqueta, fontSize = 12.sp)
                 Text(opciones.firstOrNull { it.id == elegido }?.nombre ?: "Elegir", fontSize = 17.sp)
@@ -43,7 +43,7 @@ fun Selector(
     if (abierto) ModalBottomSheet(onDismissRequest = { abierto = false }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding()) {
             Text(etiqueta, fontSize = 20.sp)
-            OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().height(AltoEstandar),
+            OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 placeholder = { Text("Buscar") }, singleLine = true, shape = FormaCampo)
             opciones.filter { normalizar(texto) in normalizar(it.nombre) }.take(3).forEach { o ->
                 Box(Modifier.fillMaxWidth().height(AltoEstandar).clickable { elegir(o.id); abierto = false }, contentAlignment = Alignment.CenterStart) { Text(o.nombre, fontSize = 17.sp) }

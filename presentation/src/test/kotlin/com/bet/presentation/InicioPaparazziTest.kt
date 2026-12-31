@@ -108,7 +108,6 @@ class InicioPaparazziTest {
             Punto(LocalDate.of(2026, 12, 18), Dinero(19000)),
             Punto(LocalDate.of(2026, 12, 28), Dinero(21700)),
         )
-        vm.rendimiento = 18.7
         paparazzi.snapshot {
             MaterialTheme(colorScheme = colores(Grafito)) {
                 Surface(Modifier.fillMaxSize(), color = Fondo) {

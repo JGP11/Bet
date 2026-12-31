@@ -36,7 +36,6 @@ class Casos(private val repo: Repositorio, private val acceso: Acceso, private v
     val borrarApuesta = BorrarApuesta(repo)
     val verApuestas = VerApuestas(repo)
     val verEvolucion = VerEvolucion(repo)
-    val verRendimiento = VerRendimiento(repo)
     val verHistorial = VerHistorial(repo)
     val guardarCuenta = GuardarCuenta(repo)
     val agregarMoneda = AgregarMoneda(repo)

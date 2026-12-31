@@ -45,8 +45,8 @@ fun Detalle(vm: BetViewModel, r: ResumenCuenta, verTodos: () -> Unit) {
         Text(b.saldo.texto(), fontSize = 36.sp)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ nuevo = Movimiento.Tipo.DEPOSITO }, Modifier.weight(1f).height(AltoEstandar)) { Text("Depósito") }
-        OutlinedButton({ nuevo = Movimiento.Tipo.RETIRO }, Modifier.weight(1f).height(AltoEstandar)) { Text("Retiro") }
+        Button({ nuevo = Movimiento.Tipo.DEPOSITO }, Modifier.weight(1f)) { Text("Depósito") }
+        OutlinedButton({ nuevo = Movimiento.Tipo.RETIRO }, Modifier.weight(1f)) { Text("Retiro") }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text("Últimos movimientos")

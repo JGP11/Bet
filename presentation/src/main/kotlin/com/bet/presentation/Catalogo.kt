@@ -63,9 +63,9 @@ private fun Nombres(vm: BetViewModel, lista: Lista, deporteId: Long) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(texto, { texto = it }, Modifier.weight(1f).height(AltoEstandar), placeholder = { Text("Buscar") },
+        OutlinedTextField(texto, { texto = it }, Modifier.weight(1f), placeholder = { Text("Buscar") },
             singleLine = true, shape = FormaCampo)
-        FilledIconButton({ nueva = true }, Modifier.size(AltoEstandar), shape = FormaCampo) { Icon(IconoNueva, "Agregar", Modifier.size(28.dp)) }
+        FilledIconButton({ nueva = true }) { Icon(IconoNueva, "Agregar") }
     }
     val encontradas = buscar(vm.fichas, lista, deporteId, texto, 1, Int.MAX_VALUE / 2).items
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -105,19 +105,16 @@ private fun Fila(vm: BetViewModel, f: Ficha) {
     if (esDeporte) {
         // Recuadro con la cantidad de equipos.
         Surface(
-            Modifier.fillMaxWidth().height(AltoEstandar).clickable { vm.deporteAbierto = f.id },
+            Modifier.fillMaxWidth().height(120.dp).clickable { vm.deporteAbierto = f.id },
             shape = FormaCampo, color = MaterialTheme.colorScheme.surface,
         ) {
-            Row(Modifier.fillMaxHeight().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(f.nombre, fontSize = 16.sp, maxLines = 1)
-                    Text(
-                        "${vm.fichas.count { it.lista == Lista.PARTICIPANTE && it.deporteId == f.id }} " +
-                            if (f.oculto) "equipos · oculto" else "equipos",
-                        fontSize = 12.sp, maxLines = 1,
-                    )
+            Column(Modifier.padding(start = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(f.nombre, Modifier.weight(1f), fontSize = 16.sp, maxLines = 1)
+                    opciones()
                 }
-                opciones()
+                Text("${vm.fichas.count { it.lista == Lista.PARTICIPANTE && it.deporteId == f.id }}", fontSize = 30.sp)
+                Text(if (f.oculto) "equipos · oculto" else "equipos", fontSize = 12.sp)
             }
         }
     } else Surface(

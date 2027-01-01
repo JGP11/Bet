@@ -38,22 +38,31 @@ private fun Seccion(titulo: String, contenido: @Composable ColumnScope.() -> Uni
     }
 }
 
-/** Fila de color: muestra, nombre y marca si es el elegido. */
+/**
+ * Círculo de color en la fila horizontal: el elegido lleva anillo y marca.
+ * El área táctil es de 48dp aunque el círculo visible sea de 44dp.
+ * En Personalizado, sin elegir, se muestra un "+" en vez de la marca.
+ */
 @Composable
-private fun FilaColor(nombre: String, color: Color, elegido: Boolean, alTocar: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(AltoFilaModal)
+private fun CirculoColor(nombre: String, color: Color, elegido: Boolean, personalizado: Boolean = false, alTocar: () -> Unit) {
+    Box(
+        Modifier.size(48.dp)
             .semantics { contentDescription = nombre; selected = elegido }
             .clickable(onClick = alTocar),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Surface(
-            Modifier.size(36.dp), shape = CircleShape, color = color,
-            border = BorderStroke(2.dp, if (elegido) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-        ) {}
-        Text(nombre, Modifier.weight(1f), fontSize = 16.sp)
-        if (elegido) Text("✓", fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+            Modifier.size(44.dp), shape = CircleShape, color = color,
+            border = BorderStroke(
+                if (elegido) 3.dp else 2.dp,
+                if (elegido) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            ),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                if (elegido) Text("✓", fontSize = 18.sp, color = sobre(color))
+                else if (personalizado) Text("+", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
@@ -75,20 +84,27 @@ fun Apariencia(vm: BetViewModel) {
         }
     }
     Seccion("Color principal") {
-        Column {
+        // Colores en horizontal: una sola fila de círculos, con el nombre
+        // del elegido en chiquito debajo. Sin botón de restaurar: volver a
+        // grafito es tocar el primer círculo y aplicar.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Colores.forEach { (nombre, c) ->
-                FilaColor(nombre, c, elegido == c) { elegido = c; personalizar = false }
-                HorizontalDivider()
+                CirculoColor(nombre, c, elegido == c) { elegido = c; personalizar = false }
             }
-            FilaColor(
+            CirculoColor(
                 "Personalizado",
                 if (esPersonalizado) elegido else MaterialTheme.colorScheme.secondaryContainer,
                 esPersonalizado,
+                personalizado = true,
             ) {
                 personalizar = !personalizar
                 if (personalizar && !esPersonalizado) mezclar()
             }
         }
+        Text(
+            Colores.firstOrNull { it.second == elegido }?.first ?: "Personalizado",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (personalizar) {
             Text("Tono", fontSize = 13.sp)
             Slider(tono, { tono = it; mezclar() }, valueRange = 0f..359f)
@@ -101,8 +117,4 @@ fun Apariencia(vm: BetViewModel) {
             colors = ButtonDefaults.buttonColors(containerColor = elegido, contentColor = sobre(elegido)),
         ) { Text("Aplicar") }
     }
-    OutlinedButton(
-        { elegido = Grafito; personalizar = false; vm.aplicarColor(0) },
-        Modifier.fillMaxWidth().height(AltoCampo), shape = FormaFormulario,
-    ) { Text("Restaurar grafito") }
 }

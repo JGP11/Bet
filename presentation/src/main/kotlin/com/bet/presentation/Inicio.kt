@@ -87,7 +87,7 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
 }
 
 /**
- * Línea recta entre los puntos diarios, con rayas de referencia y sus
+ * Línea suavizada entre los puntos diarios, con rayas de referencia y sus
  * valores a la izquierda, dibujada con Canvas: la escala es el rango de
  * los datos con margen, sin eje desde cero que aplaste la línea. Al tocar
  * o arrastrar se marca el punto con fecha y saldo.
@@ -165,11 +165,19 @@ private fun Grafico(puntos: List<Punto>) {
                     izquierda - 6.dp.toPx(), y + pintura.textSize / 3, pintura,
                 )
             }
-            // Línea recta de punto a punto, sin suavizar: cada tramo une
-            // dos cierres diarios reales.
+            // Línea suavizada como antes (Catmull-Rom convertido a Bézier),
+            // pasando por cada cierre diario real.
             val camino = Path().apply {
                 moveTo(pts.first().x, pts.first().y)
-                pts.drop(1).forEach { lineTo(it.x, it.y) }
+                for (i in 0 until pts.size - 1) {
+                    val p0 = pts[maxOf(i - 1, 0)]
+                    val p1 = pts[i]
+                    val p2 = pts[i + 1]
+                    val p3 = pts[minOf(i + 2, pts.lastIndex)]
+                    val c1 = p1 + (p2 - p0) / 6f
+                    val c2 = p2 - (p3 - p1) / 6f
+                    cubicTo(c1.x, c1.y, c2.x, c2.y, p2.x, p2.y)
+                }
             }
             val area = Path().apply {
                 addPath(camino)

@@ -95,11 +95,18 @@ fun EditorMovimiento(vm: BetViewModel, base: Movimiento, cerrar: () -> Unit) {
             FilterChip(tipo == Movimiento.Tipo.RETIRO, { tipo = Movimiento.Tipo.RETIRO }, { Text("Retiro") })
         }
         CampoFormulario(monto, { monto = it }, "Monto", Modifier.fillMaxWidth(), numerico = true)
-        Row(Modifier.fillMaxWidth().height(AltoFilaModal), verticalAlignment = Alignment.CenterVertically) {
-            Text(fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), Modifier.weight(1f), fontSize = 17.sp)
-            Box(Modifier.clickable { calendario = true }.padding(start = SEPARACION, top = 8.dp, bottom = 8.dp, end = 12.dp)) {
-                Icon(IconoCalendario, "Abrir calendario")
-            }
+        // Fecha con padding-start de 16dp: se alinea con el texto dentro de
+        // las cajitas, no con su borde. El icono va pegado a la fecha y
+        // tocar cualquiera de los dos abre el calendario.
+        Row(
+            Modifier.fillMaxWidth().height(AltoFilaModal)
+                .clickable { calendario = true }
+                .padding(start = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), fontSize = 17.sp)
+            Icon(IconoCalendario, "Abrir calendario")
         }
         CampoFormulario(nota, { nota = it.take(100) }, "Nota (opcional)", Modifier.fillMaxWidth())
     }

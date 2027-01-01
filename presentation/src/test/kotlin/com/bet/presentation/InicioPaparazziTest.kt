@@ -106,6 +106,36 @@ class InicioPaparazziTest {
         }
     }
 
+    @Test fun modalEquipo() {
+        val vm = crearVm(grafico = true)
+        // Seis competiciones: solo deben verse 3, el resto con desplazamiento.
+        vm.fichas = (1L..6L).map { Ficha(it, Lista.COMPETICION, "Competición $it", deporteId = 5) }
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    EditorEquipo(vm, Ficha(0, Lista.PARTICIPANTE, "", deporteId = 5)) {}
+                }
+            }
+        }
+    }
+
+    @Test fun modalDeposito() {
+        val vm = crearVm(grafico = true)
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    EditorMovimiento(
+                        vm,
+                        Movimiento(
+                            cuentaId = 1, tipo = Movimiento.Tipo.DEPOSITO, monto = Dinero(0),
+                            fecha = LocalDateTime.of(2026, 12, 31, 12, 0), moneda = "USD",
+                        ),
+                    ) {}
+                }
+            }
+        }
+    }
+
     @Test fun modalMercado() {
         paparazzi.snapshot {
             MaterialTheme(colorScheme = colores(Grafito)) {

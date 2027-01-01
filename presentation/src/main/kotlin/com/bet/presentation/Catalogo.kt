@@ -174,7 +174,7 @@ private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
+internal fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
     var f by remember { mutableStateOf(base) }
     var texto by remember { mutableStateOf("") }
     var creando by remember { mutableStateOf(false) }
@@ -195,9 +195,10 @@ private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
                     Modifier.fillMaxWidth(), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 )
             }
-            // Alto según contenido; con muchas competiciones crece hasta
-            // este máximo y la lista se desplaza.
-            LazyColumn(Modifier.heightIn(max = 300.dp)) {
+            // Máximo 3 competiciones visibles (3 filas de 48dp): el resto se
+            // desplaza dentro de la lista y la hoja no crece con más
+            // competiciones. Con menos de 3 se encoge sin dejar hueco.
+            LazyColumn(Modifier.heightIn(max = 144.dp)) {
                 if (visibles.isEmpty()) item { Text("No hay competiciones.") }
                 items(visibles, key = { it.id }) { c ->
                     val marcada = c.id in f.competiciones

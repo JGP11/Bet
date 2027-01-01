@@ -113,7 +113,9 @@ class InicioPaparazziTest {
         paparazzi.snapshot {
             MaterialTheme(colorScheme = colores(Grafito)) {
                 Surface(Modifier.fillMaxSize(), color = Fondo) {
-                    EditorEquipo(vm, Ficha(0, Lista.PARTICIPANTE, "", deporteId = 5)) {}
+                    Column(Modifier.padding(top = 24.dp)) {
+                        EditorEquipoContenido(vm, Ficha(0, Lista.PARTICIPANTE, "", deporteId = 5)) {}
+                    }
                 }
             }
         }

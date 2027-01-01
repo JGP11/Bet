@@ -174,14 +174,21 @@ private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
+private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
+    HojaModal(cerrar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        EditorEquipoContenido(vm, base, cerrar)
+    }
+}
+
+/** Contenido de la hoja, separado para poder capturarlo en Paparazzi. */
+@Composable
+internal fun EditorEquipoContenido(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
     var f by remember { mutableStateOf(base) }
     var texto by remember { mutableStateOf("") }
     var creando by remember { mutableStateOf(false) }
     var nombreNueva by remember { mutableStateOf("") }
     val comps = vm.fichas.filter { it.lista == Lista.COMPETICION && it.deporteId == f.deporteId }
     val visibles = comps.filter { normalizar(texto) in normalizar(it.nombre) }
-    HojaModal(cerrar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -244,7 +251,6 @@ internal fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
         }
-    }
 }
 
 @Composable

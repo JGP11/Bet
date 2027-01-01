@@ -374,16 +374,18 @@ fun Boletin(
                         "${b.creado?.toLocalDate()?.format(dia).orEmpty()} · $cuenta",
                         Modifier.weight(1f), fontSize = 12.sp, maxLines = 1,
                     )
+                    Spacer(Modifier.width(8.dp))
                     Text(textoEstado(b.estado()), fontSize = 12.sp, color = colorEstado(b.estado()))
                     opciones?.invoke()
                 }
                 Text("${b.monto.texto()} ${b.moneda}", fontSize = 20.sp)
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     Text("Cuota ${b.cuotaTotal.toPlainString()}", fontSize = 12.sp)
-                    Text(
-                        "Retorno ${(b.retorno() ?: retornoPosible(b.monto, b.cuotaTotal, b.esGratis)).texto()}",
-                        fontSize = 12.sp,
-                    )
+                    // Resuelto pero incalculable (mismo partido con nula): no se inventa.
+                    val retorno = b.retorno()
+                        ?: retornoPosible(b.monto, b.cuotaTotal, b.esGratis)
+                            .takeIf { b.selecciones.any { it.resultado == Resultado.PENDIENTE } }
+                    Text("Retorno ${retorno?.texto() ?: "—"}", fontSize = 12.sp)
                 }
             }
         }
@@ -578,7 +580,9 @@ internal fun PapeleraContenido(vm: BetViewModel, boletos: List<Boleto>) {
         var confirmar by remember(b.id) { mutableStateOf(false) }
         Boletin(vm, b, opciones = {
             Box {
-                IconButton({ menu = true }) { Icon(IconoMas, "Opciones") }
+                Box(Modifier.clickable { menu = true }.padding(start = 8.dp, top = 2.dp, bottom = 2.dp)) {
+                    Icon(IconoMas, "Opciones")
+                }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Restaurar") }, {
                         menu = false

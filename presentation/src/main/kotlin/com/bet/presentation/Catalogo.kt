@@ -147,23 +147,19 @@ private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
         }
         return
     }
-    // Deporte nuevo: enfrentamiento marcado por defecto, para que el
-    // control siempre muestre el elegido.
-    var f by remember {
-        mutableStateOf(
-            if (base.lista == Lista.DEPORTE && base.tipoEvento == null)
-                base.copy(tipoEvento = TipoEvento.ENFRENTAMIENTO) else base
-        )
+    if (base.lista == Lista.DEPORTE) {
+        // El mismo modal de deporte que en Nueva apuesta.
+        ModalDeporte(base.nombre, base.tipoEvento, editando = base.id != 0L, cerrar) { nombre, tipo ->
+            vm.hacer(cerrar) { vm.casos.catalogo.guardar(base.copy(nombre = nombre, tipoEvento = tipo)) }
+        }
+        return
     }
+    var f by remember { mutableStateOf(base) }
     Modal(
         if (base.id == 0L) "Agregar" else "Editar", cerrar,
         confirmar = { vm.hacer(cerrar) { vm.casos.catalogo.guardar(f) } },
     ) {
         CampoFormulario(f.nombre, { f = f.copy(nombre = it.take(60)) }, "Nombre", Modifier.fillMaxWidth())
-        if (f.lista == Lista.DEPORTE) {
-            // El tipo no cambia cuando el deporte ya existe.
-            TiposDeporte(f.tipoEvento, habilitado = base.id == 0L) { f = f.copy(tipoEvento = it) }
-        }
     }
 }
 

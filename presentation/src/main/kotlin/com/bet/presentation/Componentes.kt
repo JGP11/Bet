@@ -5,10 +5,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -16,10 +18,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
@@ -140,6 +140,64 @@ fun ModalMercado(
     }
 }
 
+/**
+ * Agregar o editar un deporte: el mismo modal desde Catálogo y desde
+ * Nueva apuesta, con el diseño del de mercado. El tipo se elige en filas
+ * de 56dp con icono y marca de selección, sin switch porque es una
+ * elección exclusiva. Enfrentamiento marcado por defecto; al editar un
+ * deporte que ya existe el tipo no cambia y las filas van deshabilitadas.
+ */
+@Composable
+fun ModalDeporte(
+    nombreInicial: String, tipoInicial: TipoEvento?, editando: Boolean,
+    cerrar: () -> Unit, guardar: (nombre: String, tipo: TipoEvento) -> Unit,
+) {
+    var nombre by remember { mutableStateOf(nombreInicial) }
+    var tipo by remember { mutableStateOf(tipoInicial ?: TipoEvento.ENFRENTAMIENTO) }
+    Modal(
+        if (editando) "Editar deporte" else "Agregar deporte", cerrar,
+        confirmar = { guardar(nombre, tipo) },
+    ) {
+        CampoFormulario(nombre, { nombre = it.take(60) }, "Nombre", Modifier.fillMaxWidth())
+        Column(Modifier.graphicsLayer(alpha = if (editando) 0.5f else 1f)) {
+            FilaTipoDeporte(TipoEvento.ENFRENTAMIENTO, "Enfrentamiento", tipo, !editando) { tipo = it }
+            HorizontalDivider()
+            FilaTipoDeporte(TipoEvento.VARIOS_PARTICIPANTES, "Varios participantes", tipo, !editando) { tipo = it }
+        }
+    }
+}
+
+/** Fila de tipo de deporte: icono, nombre y marca de selección en círculo. */
+@Composable
+private fun FilaTipoDeporte(
+    valor: TipoEvento, texto: String, elegido: TipoEvento, habilitado: Boolean,
+    elegir: (TipoEvento) -> Unit,
+) {
+    val activa = elegido == valor
+    Row(
+        Modifier.fillMaxWidth().height(AltoFilaModal)
+            .semantics { selected = activa }
+            .clickable(enabled = habilitado) { elegir(valor) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (valor == TipoEvento.ENFRENTAMIENTO) Row {
+            Icon(IconoBandera, null, Modifier.size(22.dp))
+            Icon(IconoBandera, null, Modifier.size(22.dp).graphicsLayer(scaleX = -1f))
+        } else Icon(IconoParticipantes, null, Modifier.size(24.dp))
+        Text(texto, Modifier.weight(1f), fontSize = 16.sp)
+        Box(
+            Modifier.size(24.dp).then(
+                if (activa) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
+                else Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f), CircleShape)
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (activa) Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontSize = 14.sp)
+        }
+    }
+}
+
 @Composable
 fun Tarjeta(oscura: Boolean = false, alto: Dp? = AltoEstandar, alTocar: (() -> Unit)? = null, contenido: @Composable ColumnScope.() -> Unit) = Card(
     Modifier.fillMaxWidth().then(if (alto != null) Modifier.height(alto) else Modifier)
@@ -207,48 +265,3 @@ fun Periodos(dias: Int, elegir: (Int) -> Unit) = Row(horizontalArrangement = Arr
     listOf("7 días" to 7, "30 días" to 30, "Todo" to 0).forEach { (t, d) -> FilterChip(dias == d, { elegir(d) }, { Text(t) }) }
 }
 
-/**
- * Tipo de deporte compacto: control segmentado chiquito (168x44dp) a la
- * izquierda, sin texto, solo iconos. Enfrentamiento lleva dos banderas
- * enfrentadas; varios, el icono users. El elegido va en grafito con icono
- * blanco bien visible; el nombre va como descripción accesible.
- */
-@Composable
-fun TiposDeporte(elegido: TipoEvento?, habilitado: Boolean = true, elegir: (TipoEvento) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().graphicsLayer(alpha = if (habilitado) 1f else 0.5f),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            Modifier.width(168.dp).height(44.dp),
-            shape = RoundedCornerShape(12.dp),
-            // Pista gris neutra de la paleta (secondaryContainer = plata), sin lila.
-            color = MaterialTheme.colorScheme.secondaryContainer,
-        ) {
-            Row(Modifier.padding(3.dp)) {
-                listOf(
-                    TipoEvento.ENFRENTAMIENTO to "Enfrentamiento",
-                    TipoEvento.VARIOS_PARTICIPANTES to "Varios participantes",
-                ).forEach { (tipo, nombre) ->
-                    val activa = elegido == tipo
-                    val tinte = if (activa) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                    Surface(
-                        Modifier.weight(1f).fillMaxHeight()
-                            .semantics { contentDescription = nombre; selected = activa }
-                            .clickable(enabled = habilitado) { elegir(tipo) },
-                        shape = RoundedCornerShape(9.dp),
-                        color = if (activa) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    ) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (tipo == TipoEvento.ENFRENTAMIENTO) Row {
-                                Icon(IconoBandera, null, Modifier.size(20.dp), tint = tinte)
-                                Icon(IconoBandera, null, Modifier.size(20.dp).graphicsLayer(scaleX = -1f), tint = tinte)
-                            } else Icon(IconoParticipantes, null, Modifier.size(20.dp), tint = tinte)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}

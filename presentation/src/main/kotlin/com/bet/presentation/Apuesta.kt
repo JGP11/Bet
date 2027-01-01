@@ -270,17 +270,10 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
     }
 
     deporteNuevo?.let { inicial ->
-        var nombre by remember(inicial) { mutableStateOf(inicial) }
-        var tipo by remember(inicial) { mutableStateOf(TipoEvento.ENFRENTAMIENTO) }
-        Modal(
-            "Agregar deporte", { deporteNuevo = null },
-            confirmar = {
-                crear(Ficha(0, Lista.DEPORTE, nombre, tipoEvento = tipo)) { f.elegirDeporte(it) }
-                deporteNuevo = null
-            },
-        ) {
-            CampoFormulario(nombre, { nombre = it.take(60) }, "Nombre", Modifier.fillMaxWidth())
-            TiposDeporte(tipo) { tipo = it }
+        // El mismo modal de deporte que en Catálogo.
+        ModalDeporte(inicial, tipoInicial = null, editando = false, { deporteNuevo = null }) { nombre, tipo ->
+            crear(Ficha(0, Lista.DEPORTE, nombre, tipoEvento = tipo)) { f.elegirDeporte(it) }
+            deporteNuevo = null
         }
     }
     mercadoNuevo?.let { nombre ->

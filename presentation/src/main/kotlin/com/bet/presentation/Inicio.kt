@@ -9,11 +9,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,40 +92,46 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
 }
 
 /**
- * Línea suavizada entre los puntos diarios, con rayas de referencia y sus
- * valores a la izquierda, dibujada con Canvas: la escala es el rango de
- * los datos con margen, sin eje desde cero que aplaste la línea. Al tocar
- * o arrastrar se marca el punto con fecha y saldo.
+ * Línea suavizada entre los puntos diarios, dentro de un marco redondeado
+ * visible: rayas punteadas de referencia y sus valores sin centavos en una
+ * franja propia dentro del marco, para que la línea no los tape. Todo el
+ * dibujo se recorta al marco: nada se superpone sobre el saldo, las fechas
+ * ni los botones de periodo. La escala es el rango de los datos con
+ * margen, sin eje desde cero que aplaste la línea. Al tocar o arrastrar se
+ * marca el punto con fecha y saldo.
  */
 @Composable
 private fun Grafico(puntos: List<Punto>) {
     val linea = MaterialTheme.colorScheme.primary
     val textoEje = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-    val raya = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val raya = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+    val marco = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
     var elegido by remember(puntos) { mutableStateOf<Int?>(null) }
     var tamano by remember { mutableStateOf(IntSize.Zero) }
     val densidad = LocalDensity.current
-    // A la izquierda va la columna de valores; el dibujo empieza después.
-    val izquierda = with(densidad) { 56.dp.toPx() }
-    val derecha = with(densidad) { 8.dp.toPx() }
-    val arriba = with(densidad) { 10.dp.toPx() }
-    val abajo = with(densidad) { 10.dp.toPx() }
+    // Franja de números dentro del marco: el dibujo empieza después de ella
+    // y termina con margen para que el punto final con su anillo quepa
+    // completo dentro del marco, sin montar sobre el borde.
+    val franja = with(densidad) { 38.dp.toPx() }
+    val derecha = with(densidad) { 14.dp.toPx() }
+    val arriba = with(densidad) { 14.dp.toPx() }
+    val abajo = with(densidad) { 14.dp.toPx() }
 
     var minimo = puntos.minOf { it.saldo.centimos }.toDouble()
     var maximo = puntos.maxOf { it.saldo.centimos }.toDouble()
     val holgura = ((maximo - minimo) * 0.1).coerceAtLeast(100.0)
     minimo -= holgura; maximo += holgura
-    // Cuatro rayas de referencia entre el mínimo y el máximo de la escala.
+    // Cinco rayas de referencia entre el mínimo y el máximo de la escala.
     val valores = (0..4).map { minimo + (maximo - minimo) * it / 4 }
 
     fun coordenadas(size: IntSize): List<Offset> {
-        val ancho = (size.width - izquierda - derecha).coerceAtLeast(1f)
+        val ancho = (size.width - franja - derecha).coerceAtLeast(1f)
         val alto = (size.height - arriba - abajo).coerceAtLeast(1f)
         val desde = puntos.first().fecha.toEpochDay()
         val span = (puntos.last().fecha.toEpochDay() - desde).coerceAtLeast(1)
         return puntos.map {
             Offset(
-                izquierda + ancho * (it.fecha.toEpochDay() - desde) / span,
+                franja + ancho * (it.fecha.toEpochDay() - desde) / span,
                 arriba + alto * (1 - (it.saldo.centimos - minimo) / (maximo - minimo)).toFloat(),
             )
         }
@@ -147,24 +158,7 @@ private fun Grafico(puntos: List<Punto>) {
         ) {
             val pts = coordenadas(IntSize(size.width.toInt(), size.height.toInt()))
             val alto = (size.height - arriba - abajo).coerceAtLeast(1f)
-            // Rayas de referencia con su valor a la izquierda, sin tapar la línea.
-            val pintura = android.graphics.Paint().apply {
-                color = textoEje.toArgb()
-                textSize = 11.sp.toPx()
-                textAlign = android.graphics.Paint.Align.RIGHT
-                isAntiAlias = true
-            }
-            valores.forEach { valor ->
-                val y = arriba + alto * (1 - (valor - minimo) / (maximo - minimo)).toFloat()
-                drawLine(
-                    raya, Offset(izquierda, y), Offset(size.width - derecha, y),
-                    strokeWidth = 1.dp.toPx(),
-                )
-                drawContext.canvas.nativeCanvas.drawText(
-                    Dinero(valor.roundToLong()).texto(),
-                    izquierda - 6.dp.toPx(), y + pintura.textSize / 3, pintura,
-                )
-            }
+            val radioMarco = 12.dp.toPx()
             // Línea suavizada como antes (Catmull-Rom convertido a Bézier),
             // pasando por cada cierre diario real.
             val camino = Path().apply {
@@ -181,25 +175,70 @@ private fun Grafico(puntos: List<Punto>) {
             }
             val area = Path().apply {
                 addPath(camino)
-                lineTo(pts.last().x, size.height - abajo)
-                lineTo(pts.first().x, size.height - abajo)
+                lineTo(pts.last().x, size.height)
+                lineTo(pts.first().x, size.height)
                 close()
             }
-            drawPath(area, linea.copy(alpha = 0.12f))
-            drawPath(camino, linea, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
-            pts.forEach { drawCircle(linea, radius = 2.5.dp.toPx(), center = it) }
-            drawCircle(linea, radius = 4.dp.toPx(), center = pts.last())
-            elegido?.let { i ->
-                drawCircle(linea, radius = 5.dp.toPx(), center = pts[i])
-                drawCircle(Color.White, radius = 2.5.dp.toPx(), center = pts[i])
+            // Todo el dibujo recortado al marco: nada sale de él.
+            val recorte = Path().apply {
+                addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radioMarco)))
             }
+            clipPath(recorte) {
+                val pintura = android.graphics.Paint().apply {
+                    color = textoEje.toArgb()
+                    textSize = 11.sp.toPx()
+                    textAlign = android.graphics.Paint.Align.RIGHT
+                    isAntiAlias = true
+                }
+                // Rayas punteadas desde la franja de números, sin cruzarlos.
+                valores.forEach { valor ->
+                    val y = arriba + alto * (1 - (valor - minimo) / (maximo - minimo)).toFloat()
+                    drawLine(
+                        raya, Offset(franja, y), Offset(size.width - 8.dp.toPx(), y),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx())),
+                    )
+                    // Valor sin centavos, en su franja; si es muy largo se
+                    // achica para que nunca invada el dibujo ni salga del marco.
+                    val texto = (valor / 100).roundToLong().toString()
+                    val disponible = franja - 12.dp.toPx()
+                    val medido = pintura.measureText(texto)
+                    if (medido > disponible) pintura.textSize *= disponible / medido
+                    drawContext.canvas.nativeCanvas.drawText(
+                        texto, franja - 6.dp.toPx(), y + pintura.textSize / 3, pintura,
+                    )
+                    pintura.textSize = 11.sp.toPx()
+                }
+                drawPath(area, linea.copy(alpha = 0.10f))
+                drawPath(camino, linea, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+                // Punto final con anillo blanco, completo dentro del marco.
+                drawCircle(Color.White, radius = 7.5.dp.toPx(), center = pts.last())
+                drawCircle(linea, radius = 5.dp.toPx(), center = pts.last())
+                elegido?.let { i ->
+                    drawCircle(Color.White, radius = 7.5.dp.toPx(), center = pts[i])
+                    drawCircle(linea, radius = 5.dp.toPx(), center = pts[i])
+                }
+            }
+            // Borde del marco visible, sobre el recorte.
+            val trazo = 1.5.dp.toPx()
+            drawRoundRect(
+                marco,
+                topLeft = Offset(trazo / 2, trazo / 2),
+                size = Size(size.width - trazo, size.height - trazo),
+                cornerRadius = CornerRadius(radioMarco),
+                style = Stroke(width = trazo),
+            )
         }
         val fechas = listOfNotNull(
             puntos.first().fecha,
             if (puntos.size > 2) puntos[puntos.size / 2].fecha else null,
             puntos.last().fecha,
         ).distinct()
-        Row(Modifier.fillMaxWidth().padding(start = 56.dp, end = 8.dp), Arrangement.SpaceBetween) {
+        // Fechas debajo y fuera del marco, alineadas con el área de dibujo.
+        Row(
+            Modifier.fillMaxWidth().padding(start = 38.dp, end = 14.dp, top = 6.dp),
+            Arrangement.SpaceBetween,
+        ) {
             fechas.forEach { Text(it.format(formatoFecha), fontSize = 11.sp) }
         }
     }

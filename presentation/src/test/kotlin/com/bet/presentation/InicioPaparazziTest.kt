@@ -148,6 +148,16 @@ class InicioPaparazziTest {
         }
     }
 
+    @Test fun modalDeporte() {
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    ModalDeporte("Baseball", TipoEvento.ENFRENTAMIENTO, editando = false, {}) { _, _ -> }
+                }
+            }
+        }
+    }
+
     private fun captura(grafico: Boolean) {
         val vm = crearVm(grafico)
         paparazzi.snapshot {

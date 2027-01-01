@@ -43,6 +43,14 @@ class Casos(private val repo: Repositorio, private val acceso: Acceso, private v
     val borrarCuenta = BorrarCuenta(repo)
     val guardarMovimiento = GuardarMovimiento(repo)
     val borrarMovimiento = BorrarMovimiento(repo)
+    val marcarResultado = MarcarResultado(repo)
+    val liquidar = Liquidar(repo)
+    val venderBoleto = VenderBoleto(repo)
+    val corregirResultado = CorregirResultado(repo, acceso)
+    val corregirCobro = CorregirCobro(repo, acceso)
+    val verPapelera = VerPapelera(repo)
+    val restaurarBoleto = RestaurarBoleto(repo)
+    val eliminarDefinitivo = EliminarDefinitivo(repo)
     val crearAcceso = CrearAcceso(acceso)
     val entrar = Entrar(acceso)
     val validarCodigo = ValidarCodigo(acceso)
@@ -56,6 +64,15 @@ class Casos(private val repo: Repositorio, private val acceso: Acceso, private v
     fun guardarDiasGrafico(dias: Int) = prefs.guardarDiasGrafico(dias)
     fun elegirInicio(cuentaId: Long, moneda: String) = prefs.elegirInicio(cuentaId, moneda)
     fun diasSinRespaldo() = acceso.diasSinRespaldo()
+
+    /** Aviso a los 7 días sin respaldar (o nunca), una vez al día. */
+    fun avisoRespaldo(hoy: java.time.LocalDate = java.time.LocalDate.now()): String? {
+        val dias = acceso.diasSinRespaldo()
+        if (dias != null && dias < 7) return null
+        if (prefs.ultimoAvisoRespaldo() == hoy.toEpochDay()) return null
+        prefs.guardarAvisoRespaldo(hoy.toEpochDay())
+        return dias?.let { "Hace $it días sin respaldo" } ?: "Aún no hay respaldos"
+    }
     suspend fun exportar() = repo.exportar()
     fun respaldoGuardado() = acceso.respaldado()
     suspend fun restaurar(texto: String) = repo.importar(texto)

@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -45,11 +46,32 @@ val FormaFormulario = RoundedCornerShape(12.dp)
 @Composable
 fun CampoFormulario(
     valor: String, cambiar: (String) -> Unit, guia: String, modifier: Modifier = Modifier,
-    numerico: Boolean = false,
+    numerico: Boolean = false, clave: Boolean = false,
 ) = OutlinedTextField(
     valor, cambiar, modifier.height(AltoCampo),
     placeholder = { Text(guia) }, singleLine = true, shape = FormaFormulario,
-    keyboardOptions = KeyboardOptions(keyboardType = if (numerico) KeyboardType.Decimal else KeyboardType.Text),
+    visualTransformation = if (clave) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+    keyboardOptions = KeyboardOptions(
+        keyboardType = when {
+            clave -> KeyboardType.NumberPassword
+            numerico -> KeyboardType.Decimal
+            else -> KeyboardType.Text
+        }
+    ),
+)
+
+/**
+ * Texto largo (motivo, nota): crece hasta 3 líneas visibles y se desplaza
+ * por dentro, para que el modal o el formulario no crezca sin límite ni
+ * tape los botones con textos grandes.
+ */
+@Composable
+fun CampoTextoLargo(
+    valor: String, cambiar: (String) -> Unit, guia: String, modifier: Modifier = Modifier,
+    maximo: Int = 500,
+) = OutlinedTextField(
+    valor, { cambiar(it.take(maximo)) }, modifier.heightIn(min = AltoCampo),
+    placeholder = { Text(guia) }, shape = FormaFormulario, maxLines = 3,
 )
 
 /**
@@ -77,7 +99,11 @@ fun Modal(
 ) {
     Dialog(onDismissRequest = cerrar) {
         Surface(shape = FormaModal, color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.padding(18.dp).imePadding()
+                    .heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 if (titulo != null) Text(titulo, fontSize = 20.sp)
                 contenido()
                 if (cancelar || confirmar != null) Row(Modifier.fillMaxWidth(), Arrangement.End) {
@@ -107,7 +133,7 @@ fun HojaModal(
 @Composable
 fun FilaInterruptor(texto: String, activa: Boolean, cambiar: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(AltoFilaModal).clickable { cambiar(!activa) },
+        Modifier.fillMaxWidth().heightIn(min = AltoFilaModal).clickable { cambiar(!activa) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(texto, Modifier.weight(1f), fontSize = 16.sp)
@@ -175,7 +201,7 @@ private fun FilaTipoDeporte(
 ) {
     val activa = elegido == valor
     Row(
-        Modifier.fillMaxWidth().height(AltoFilaModal)
+        Modifier.fillMaxWidth().heightIn(min = AltoFilaModal)
             .semantics { selected = activa }
             .clickable(enabled = habilitado) { elegir(valor) },
         verticalAlignment = Alignment.CenterVertically,
@@ -265,3 +291,33 @@ fun Periodos(dias: Int, elegir: (Int) -> Unit) = Row(horizontalArrangement = Arr
     listOf("7 días" to 7, "30 días" to 30, "Todo" to 0).forEach { (t, d) -> FilterChip(dias == d, { elegir(d) }, { Text(t) }) }
 }
 
+
+/** Marca de selección en círculo, la misma del modal de deporte. */
+@Composable
+fun MarcaSeleccion(activa: Boolean) {
+    Box(
+        Modifier.size(24.dp).then(
+            if (activa) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
+            else Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f), CircleShape)
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (activa) Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontSize = 14.sp)
+    }
+}
+
+/** Fila de elección exclusiva de modal: texto sin color y marca a la derecha. */
+@Composable
+fun FilaSeleccion(texto: String, activa: Boolean, elegir: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = AltoFilaModal)
+            .semantics { selected = activa }
+            .clickable { elegir() }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(texto, Modifier.weight(1f), fontSize = 16.sp)
+        MarcaSeleccion(activa)
+    }
+}

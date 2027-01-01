@@ -88,7 +88,7 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
         Text("Últimas apuestas")
         TextButton(verTodas) { Text("Ver todas") }
     }
-    ultimas.forEach { Boletin(vm, it) { abrir(it.id) } }
+    ultimas.forEach { Boletin(vm, it, alTocar = { abrir(it.id) }) }
 }
 
 /**

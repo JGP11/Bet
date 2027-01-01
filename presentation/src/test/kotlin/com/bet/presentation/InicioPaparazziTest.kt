@@ -38,6 +38,7 @@ private val eventoEjemplo = Evento(
 private val fichasEjemplo = listOf(
     Ficha(10, Lista.PARTICIPANTE, "Real Madrid"),
     Ficha(11, Lista.PARTICIPANTE, "Barcelona"),
+    Ficha(20, Lista.MERCADO, "Ganador", deporteId = 5),
 ) + (1L..6L).map { Ficha(it, Lista.COMPETICION, "Competición $it", deporteId = 5) }
 
 private class RepoEjemplo : Repositorio {
@@ -153,6 +154,74 @@ class InicioPaparazziTest {
             MaterialTheme(colorScheme = colores(Grafito)) {
                 Surface(Modifier.fillMaxSize(), color = Fondo) {
                     ModalDeporte("Baseball", TipoEvento.ENFRENTAMIENTO, editando = false, {}) { _, _ -> }
+                }
+            }
+        }
+    }
+
+    @Test fun detalleLiquidacion() {
+        val vm = crearVm(grafico = true)
+        val boleto = boletoEjemplo.copy(
+            id = 9, cuotaTotal = BigDecimal("3.60"),
+            selecciones = listOf(
+                Seleccion(1, 1, Mercado(20), Objetivo.Visitante, BigDecimal("2.00"), resultado = Resultado.GANADA),
+                Seleccion(2, 1, Mercado(20), Objetivo.Local, BigDecimal("1.80"), resultado = Resultado.NULA),
+            ),
+            nota = "Nota completa del boleto, sin cortarse aunque ocupe más de dos líneas en la pantalla del teléfono.",
+        )
+        vm.apuestas = Apuestas(listOf(boleto), mapOf(1L to eventoEjemplo))
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    Column(
+                        Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) { DetalleBoleto(vm, 9) {} }
+                }
+            }
+        }
+    }
+
+    @Test fun modalResultado() {
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    ModalResultado(Resultado.GANADA, cerrar = {}) {}
+                }
+            }
+        }
+    }
+
+    @Test fun modalVender() {
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    ModalVender(cerrar = {}) {}
+                }
+            }
+        }
+    }
+
+    @Test fun modalCorregir() {
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    ModalCorregir(cerrar = {}) { _, _, _ -> }
+                }
+            }
+        }
+    }
+
+    @Test fun papelera() {
+        val vm = crearVm(grafico = true)
+        vm.papelera = listOf(boletoEjemplo.copy(id = 7, eliminado = true))
+        paparazzi.snapshot {
+            MaterialTheme(colorScheme = colores(Grafito)) {
+                Surface(Modifier.fillMaxSize(), color = Fondo) {
+                    Column(
+                        Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) { Papelera(vm) }
                 }
             }
         }

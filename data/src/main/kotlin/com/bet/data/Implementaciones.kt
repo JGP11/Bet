@@ -3,7 +3,10 @@ package com.bet.data
 import android.content.Context
 import android.util.Base64
 import androidx.room3.Room
+import androidx.room3.migration.Migration
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.sqlite.execSQL
 import com.bet.domain.*
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -87,9 +90,12 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio, CatalogoRepositori
                 b.id, b.cuentaId, Dinero(b.centimos), BigDecimal(b.cuota),
                 selecciones[b.id].orEmpty().map { s ->
                     Seleccion(s.id, s.eventoId, Mercado(s.mercadoId, s.usaLinea, s.esDeJugador),
-                        objetivo(s.objetivo, ids(s.ids)), s.cuota.toBigDecimalOrNull(), s.linea.toBigDecimalOrNull(), s.enVivo)
+                        objetivo(s.objetivo, ids(s.ids)), s.cuota.toBigDecimalOrNull(), s.linea.toBigDecimalOrNull(), s.enVivo,
+                        Resultado.entries.firstOrNull { it.name == s.resultado } ?: Resultado.PENDIENTE)
                 },
-                esGratis = b.gratis, eliminado = b.eliminado, creado = LocalDateTime.parse(b.creado),
+                esGratis = b.gratis, venta = b.ventaCentimos?.let { Dinero(it) },
+                pagoReal = b.pagoRealCentimos?.let { Dinero(it) },
+                eliminado = b.eliminado, editado = b.editado, creado = LocalDateTime.parse(b.creado),
                 nota = b.nota, moneda = b.moneda,
             )
         }
@@ -97,16 +103,25 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio, CatalogoRepositori
 
     override suspend fun guardarApuesta(boleto: Boleto, eventosNuevos: List<Evento>) = dao.guardarApuesta(
         BoletoE(boleto.id, boleto.cuentaId, boleto.moneda, boleto.monto.centimos, boleto.cuotaTotal.toPlainString(),
-            boleto.esGratis, (boleto.creado ?: LocalDateTime.now()).toString(), boleto.nota, boleto.eliminado),
+            boleto.esGratis, (boleto.creado ?: LocalDateTime.now()).toString(), boleto.nota, boleto.eliminado,
+            boleto.venta?.centimos, boleto.pagoReal?.centimos, boleto.editado),
         boleto.selecciones.map { s ->
             val (tipo, lista) = s.objetivo.partes()
             SeleccionE(boleto.id, s.id, s.eventoId, s.mercado.id, s.mercado.usaLinea, s.mercado.esDeJugador, tipo,
-                lista.joinToString(","), s.cuota?.toPlainString().orEmpty(), s.linea?.toPlainString().orEmpty(), s.enVivo)
+                lista.joinToString(","), s.cuota?.toPlainString().orEmpty(), s.linea?.toPlainString().orEmpty(), s.enVivo,
+                s.resultado.name)
         },
         eventosNuevos.map {
             EventoE(it.id, it.competicionId, it.fecha.toString(), it.nombre.orEmpty(), it.localId ?: 0, it.visitanteId ?: 0)
         },
     )
+
+    override suspend fun guardarCorrecciones(correcciones: List<Correccion>) {
+        val fecha = LocalDateTime.now().toString()
+        correcciones.forEach { dao.poner(CorreccionE(0, it.boletoId, it.campo, it.valorAnterior, it.motivo, fecha)) }
+    }
+
+    override suspend fun borrarBoletoDefinitivo(id: Long) = dao.eliminarDefinitivo(id)
 
     private fun Cuenta.e() = CuentaE(id, nombre)
     private fun Movimiento.e() =
@@ -135,7 +150,7 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio, CatalogoRepositori
     override suspend fun borrar(movimiento: Movimiento) = dao.borrar(movimiento.e())
 
     override suspend fun exportar(): String = JSONObject()
-        .put("version", 5)
+        .put("version", 6)
         .put("eventos", JSONArray(dao.eventos().map {
             JSONObject().put("id", it.id).put("competicionId", it.competicionId).put("fecha", it.fecha)
                 .put("nombre", it.nombre).put("localId", it.localId).put("visitanteId", it.visitanteId)
@@ -143,13 +158,18 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio, CatalogoRepositori
         .put("boletos", JSONArray(dao.boletos().map {
             JSONObject().put("id", it.id).put("cuentaId", it.cuentaId).put("moneda", it.moneda).put("centimos", it.centimos)
                 .put("cuota", it.cuota).put("gratis", it.gratis).put("creado", it.creado).put("nota", it.nota)
-                .put("eliminado", it.eliminado)
+                .put("eliminado", it.eliminado).put("ventaCentimos", it.ventaCentimos ?: JSONObject.NULL)
+                .put("pagoRealCentimos", it.pagoRealCentimos ?: JSONObject.NULL).put("editado", it.editado)
         }))
         .put("selecciones", JSONArray(dao.selecciones().map {
             JSONObject().put("boletoId", it.boletoId).put("id", it.id).put("eventoId", it.eventoId)
                 .put("mercadoId", it.mercadoId).put("usaLinea", it.usaLinea).put("esDeJugador", it.esDeJugador)
                 .put("objetivo", it.objetivo).put("ids", it.ids).put("cuota", it.cuota).put("linea", it.linea)
-                .put("enVivo", it.enVivo)
+                .put("enVivo", it.enVivo).put("resultado", it.resultado)
+        }))
+        .put("correcciones", JSONArray(dao.correcciones().map {
+            JSONObject().put("boletoId", it.boletoId).put("campo", it.campo)
+                .put("valorAnterior", it.valorAnterior).put("motivo", it.motivo).put("fecha", it.fecha)
         }))
         .put("monedas", JSONArray(dao.monedas().map { JSONObject().put("cuentaId", it.cuentaId).put("codigo", it.codigo) }))
         .put("fichas", JSONArray(dao.fichas().map {
@@ -172,7 +192,7 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio, CatalogoRepositori
     /** Se lee todo antes de tocar la base: un archivo malo no borra nada. */
     override suspend fun importar(texto: String) {
         val o = JSONObject(texto)
-        require(o.getInt("version") in 1..5) { "Respaldo de otra versión" }
+        require(o.getInt("version") in 1..6) { "Respaldo de otra versión" }
         fun lista(n: String) = o.getJSONArray(n).let { a -> List(a.length()) { a.getJSONObject(it) } }
         val cuentas = lista("cuentas").map { CuentaE(it.getLong("id"), it.getString("nombre")) }
         // Antes de la versión 4 cada cuenta tenía una sola moneda.
@@ -201,16 +221,26 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio, CatalogoRepositori
             EventoE(it.getLong("id"), it.getLong("competicionId"), it.getString("fecha"), it.getString("nombre"),
                 it.getLong("localId"), it.getLong("visitanteId"))
         }
+        fun centimosOpcionales(o: JSONObject, nombre: String) =
+            if (o.has(nombre) && !o.isNull(nombre)) o.getLong(nombre) else null
         val boletos = opcional("boletos").map {
             BoletoE(it.getLong("id"), it.getLong("cuentaId"), it.getString("moneda"), it.getLong("centimos"), it.getString("cuota"),
-                it.getBoolean("gratis"), it.getString("creado"), it.getString("nota"), it.getBoolean("eliminado"))
+                it.getBoolean("gratis"), it.getString("creado"), it.getString("nota"), it.getBoolean("eliminado"),
+                centimosOpcionales(it, "ventaCentimos"), centimosOpcionales(it, "pagoRealCentimos"),
+                it.optBoolean("editado"))
         }
         val selecciones = opcional("selecciones").map {
+            val resultado = it.optString("resultado", "PENDIENTE")
+            require(Resultado.entries.any { r -> r.name == resultado }) { "Respaldo con resultado no válido" }
             SeleccionE(it.getLong("boletoId"), it.getLong("id"), it.getLong("eventoId"), it.getLong("mercadoId"),
                 it.getBoolean("usaLinea"), it.getBoolean("esDeJugador"), it.getString("objetivo"), it.getString("ids"),
-                it.getString("cuota"), it.getString("linea"), it.getBoolean("enVivo"))
+                it.getString("cuota"), it.getString("linea"), it.getBoolean("enVivo"), resultado)
         }
-        dao.reemplazarApuestas(eventos, boletos, selecciones)
+        val correcciones = opcional("correcciones").map {
+            CorreccionE(0, it.getLong("boletoId"), it.getString("campo"), it.getString("valorAnterior"),
+                it.getString("motivo"), it.optString("fecha"))
+        }
+        dao.reemplazarApuestas(eventos, boletos, selecciones, correcciones)
         dao.reemplazar(cuentas, monedas, movimientos, fichas, vinculos)
     }
 }
@@ -259,6 +289,23 @@ class AccesoLocal(context: Context) : Acceso, Preferencias {
     override fun diasSinRespaldo(): Long? = p.getLong("respaldo", 0L).takeIf { it > 0 }
         ?.let { (System.currentTimeMillis() - it) / 86_400_000 }
     override fun respaldado() { p.edit().putLong("respaldo", System.currentTimeMillis()).apply() }
+    override fun ultimoAvisoRespaldo() = p.getLong("avisoRespaldo", 0L)
+    override fun guardarAvisoRespaldo(dia: Long) { p.edit().putLong("avisoRespaldo", dia).apply() }
+}
+
+/** Fase 4: resultados, venta, pago real, editado y correcciones, sin perder datos. */
+private val MIGRACION_5_6 = object : Migration(5, 6) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE boleto ADD COLUMN ventaCentimos INTEGER")
+        connection.execSQL("ALTER TABLE boleto ADD COLUMN pagoRealCentimos INTEGER")
+        connection.execSQL("ALTER TABLE boleto ADD COLUMN editado INTEGER NOT NULL DEFAULT 0")
+        connection.execSQL("ALTER TABLE seleccion ADD COLUMN resultado TEXT NOT NULL DEFAULT 'PENDIENTE'")
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS correccion (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, boletoId INTEGER NOT NULL, " +
+                "campo TEXT NOT NULL, valorAnterior TEXT NOT NULL, motivo TEXT NOT NULL, fecha TEXT NOT NULL)"
+        )
+    }
 }
 
 object Proveedor {
@@ -266,7 +313,9 @@ object Proveedor {
     fun repositorio(context: Context): RepositorioRoom = RepositorioRoom(
         synchronized(this) {
             db ?: Room.databaseBuilder<BetDb>(context.applicationContext, "bet.db")
-                .setDriver(AndroidSQLiteDriver()).build().also { db = it }
+                .setDriver(AndroidSQLiteDriver())
+                .addMigrations(MIGRACION_5_6)
+                .build().also { db = it }
         }.dao()
     )
 }

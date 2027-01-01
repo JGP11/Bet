@@ -40,6 +40,7 @@ class BetViewModel(val casos: Casos) : ViewModel() {
     }
 
     var apuestas by mutableStateOf(Apuestas(emptyList(), emptyMap())); internal set
+    var papelera by mutableStateOf(listOf<Boleto>()); internal set
     var formulario by mutableStateOf(Borrador())
 
     init { hacer {} }
@@ -66,6 +67,7 @@ class BetViewModel(val casos: Casos) : ViewModel() {
                 cuentas = casos.verCuentas()
                 fichas = casos.catalogo.ver()
                 apuestas = casos.verApuestas()
+                papelera = casos.verPapelera()
                 if (cuentaHistorial != 0L) historial = casos.verHistorial(cuentaHistorial, monedaAbierta, filtro, pagina, filas)
                 dias = casos.diasSinRespaldo()
                 val inicio = cuentas.firstOrNull { it.enInicio }
@@ -76,6 +78,11 @@ class BetViewModel(val casos: Casos) : ViewModel() {
                 aviso = e.message ?: "No se pudo completar"
             }
         }
+    }
+
+    /** Aviso a los 7 días sin respaldar, una vez al día, al abrir la app. */
+    fun revisarRespaldo() {
+        if (aviso == null) aviso = casos.avisoRespaldo()
     }
 
     fun avisarSiNegativo(negativo: Boolean) {

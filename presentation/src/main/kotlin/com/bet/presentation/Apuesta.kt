@@ -37,8 +37,12 @@ fun textoSeleccion(s: Objetivo, mercado: Long, linea: java.math.BigDecimal?, loc
 }
 
 @Composable
-private fun Campo(etiqueta: String, valor: String, numero: Boolean = true, cambiar: (String) -> Unit) = OutlinedTextField(
+private fun Campo(
+    etiqueta: String, valor: String, numero: Boolean = true, habilitado: Boolean = true,
+    cambiar: (String) -> Unit,
+) = OutlinedTextField(
     valor, cambiar, Modifier.fillMaxWidth(), label = { Text(etiqueta) }, singleLine = true, shape = FormaCampo,
+    enabled = habilitado,
     colors = OutlinedTextFieldDefaults.colors(
         unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface,
     ),
@@ -79,16 +83,22 @@ private fun ListaAgregadas(f: Borrador, fichas: List<Ficha>, avisar: (String) ->
             )
             grupo.forEach { (i, s) ->
                 val abierta = i == f.editando
+                val resultado = f.resultados.getOrNull(i) ?: Resultado.PENDIENTE
+                val resuelta = resultado != Resultado.PENDIENTE
                 Row(
                     Modifier.fillMaxWidth().background(
                         if (abierta) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface, FormaCampo,
-                    ).clickable {
+                    ).clickable(enabled = !resuelta) {
                         if (!f.actualizar(fichas)) avisar("Completa la selección abierta") else f.editar(i)
-                    }.padding(start = 8.dp),
+                    }.padding(start = 8.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(corto(s.objetivo, s.mercado.id, s.linea, s.localId, s.visitanteId, fichas), Modifier.weight(1f))
-                    TextButton({ f.quitar(i) }) { Text("✕") }
+                    if (resuelta) Text(
+                        textoResultado(resultado),
+                        color = colorEstado(EstadoBoleto.valueOf(resultado.name)),
+                    ) else TextButton({ f.quitar(i) }) { Text("✕") }
                 }
             }
         }
@@ -236,20 +246,36 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
     }
     } else {
     TextButton({ f.paso = 1 }) { Text("‹ Volver a las selecciones (${f.agregadas.size})") }
-    Selector("Cuenta", vm.cuentas.map { Elemento(it.cuenta.id, it.cuenta.nombre) }, f.cuenta, { f.cuenta = it; f.moneda = "" })
+    Selector(
+        "Cuenta", vm.cuentas.map { Elemento(it.cuenta.id, it.cuenta.nombre) }, f.cuenta,
+        { f.cuenta = it; f.moneda = "" }, activo = !f.bloqueado,
+    )
     val monedas = vm.cuentas.firstOrNull { it.cuenta.id == f.cuenta }?.billeteras.orEmpty()
-    Selector("Moneda", monedas.mapIndexed { i, b -> Elemento(i + 1L, "${b.moneda} · ${b.saldo.texto()}") },
-        monedas.indexOfFirst { it.moneda == f.moneda } + 1L, { f.moneda = monedas[(it - 1).toInt()].moneda })
-    Campo("Monto", f.monto) { f.monto = it }
+    Selector(
+        "Moneda", monedas.mapIndexed { i, b -> Elemento(i + 1L, "${b.moneda} · ${b.saldo.texto()}") },
+        monedas.indexOfFirst { it.moneda == f.moneda } + 1L,
+        { f.moneda = monedas[(it - 1).toInt()].moneda }, activo = !f.bloqueado,
+    )
+    Campo("Monto", f.monto, habilitado = !f.bloqueado) { f.monto = it }
 
     val todas = f.agregadas
     val sugerida = f.cuotaSugerida(todas)
-    if (todas.size > 1) Campo("Cuota total${sugerida?.let { " (calculada $it)" } ?: ""}", f.cuotaTotal) { f.cuotaTotal = it }
+    if (todas.size > 1) Campo(
+        "Cuota total${sugerida?.let { " (calculada $it)" } ?: ""}", f.cuotaTotal,
+        habilitado = !f.bloqueado,
+    ) { f.cuotaTotal = it }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(f.gratis, { f.gratis = it })
+        Checkbox(f.gratis, { f.gratis = it }, enabled = !f.bloqueado)
         Text("Apuesta gratis")
     }
-    Campo("Nota (opcional)", f.nota, false) { f.nota = it }
+    OutlinedTextField(
+        f.nota, { f.nota = it.take(500) }, Modifier.fillMaxWidth().heightIn(min = AltoCampo),
+        label = { Text("Nota (opcional)") }, shape = FormaCampo, maxLines = 3,
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+        ),
+    )
     val monto = leerDinero(f.monto)
     val total = if (todas.size > 1) decimal(f.cuotaTotal) ?: sugerida else todas.firstOrNull()?.cuota
     if (monto != null && total != null) {
@@ -287,7 +313,37 @@ fun NuevaApuesta(vm: BetViewModel, alGuardar: () -> Unit) {
 
 /** Boleto con talón lateral; el mismo en Registros, Inicio y el detalle. */
 @Composable
-fun Boletin(vm: BetViewModel, b: Boleto, alTocar: (() -> Unit)?) {
+fun textoEstado(e: EstadoBoleto) = when (e) {
+    EstadoBoleto.PENDIENTE -> "Pendiente"
+    EstadoBoleto.GANADA -> "Ganada"
+    EstadoBoleto.MEDIA_GANADA -> "Media ganada"
+    EstadoBoleto.PERDIDA -> "Perdida"
+    EstadoBoleto.MEDIA_PERDIDA -> "Media perdida"
+    EstadoBoleto.NULA -> "Nula"
+    EstadoBoleto.VENDIDA -> "Vendida"
+}
+
+@Composable
+fun colorEstado(e: EstadoBoleto) = when (e) {
+    EstadoBoleto.GANADA, EstadoBoleto.MEDIA_GANADA -> Ganancia
+    EstadoBoleto.PERDIDA, EstadoBoleto.MEDIA_PERDIDA -> Perdida
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+fun textoResultado(r: Resultado) = when (r) {
+    Resultado.PENDIENTE -> "Pendiente"
+    Resultado.GANADA -> "Ganada"
+    Resultado.MEDIA_GANADA -> "Media ganada"
+    Resultado.PERDIDA -> "Perdida"
+    Resultado.MEDIA_PERDIDA -> "Media perdida"
+    Resultado.NULA -> "Nula"
+}
+
+@Composable
+fun Boletin(
+    vm: BetViewModel, b: Boleto, alTocar: (() -> Unit)? = null,
+    opciones: (@Composable () -> Unit)? = null,
+) {
     val cuenta = vm.cuentas.firstOrNull { it.cuenta.id == b.cuentaId }?.cuenta?.nombre.orEmpty()
     val n = b.selecciones.size
     val tipo = if (n == 1) "Simple" else if (b.selecciones.map { it.eventoId }.distinct().size == 1) "Partido" else "Comb."
@@ -313,14 +369,21 @@ fun Boletin(vm: BetViewModel, b: Boleto, alTocar: (() -> Unit)?) {
                 )
             })
             Column(Modifier.weight(1f).padding(14.dp), Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                    Text("${b.creado?.toLocalDate()?.format(dia).orEmpty()} · $cuenta", fontSize = 12.sp)
-                    Text("Pendiente", fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${b.creado?.toLocalDate()?.format(dia).orEmpty()} · $cuenta",
+                        Modifier.weight(1f), fontSize = 12.sp, maxLines = 1,
+                    )
+                    Text(textoEstado(b.estado()), fontSize = 12.sp, color = colorEstado(b.estado()))
+                    opciones?.invoke()
                 }
                 Text("${b.monto.texto()} ${b.moneda}", fontSize = 20.sp)
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     Text("Cuota ${b.cuotaTotal.toPlainString()}", fontSize = 12.sp)
-                    Text("Retorno ${retornoPosible(b.monto, b.cuotaTotal, b.esGratis).texto()}", fontSize = 12.sp)
+                    Text(
+                        "Retorno ${(b.retorno() ?: retornoPosible(b.monto, b.cuotaTotal, b.esGratis)).texto()}",
+                        fontSize = 12.sp,
+                    )
                 }
             }
         }
@@ -344,7 +407,7 @@ fun Registros(vm: BetViewModel, abrir: (Long) -> Unit) {
             singleLine = true, shape = FormaCampo)
         Periodos(dias) { dias = it }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(vistas, key = { it.id }) { b -> Boletin(vm, b) { abrir(b.id) } }
+            items(vistas, key = { it.id }) { b -> Boletin(vm, b, alTocar = { abrir(b.id) }) }
             if (vistas.isEmpty()) item { Text("No hay apuestas.") }
         }
     }
@@ -358,27 +421,169 @@ fun editarBoleto(vm: BetViewModel, b: Boleto, indice: Int) {
     vm.formulario = f
 }
 
+/** Orden acordado con Jose para el modal de resultado. */
+val ORDEN_RESULTADOS = listOf(
+    Resultado.GANADA, Resultado.MEDIA_GANADA, Resultado.PERDIDA,
+    Resultado.MEDIA_PERDIDA, Resultado.NULA,
+)
+
+/** Modal de resultado como el de deporte: filas, raya y marca; textos sin color. */
+@Composable
+fun ModalResultado(actual: Resultado, cerrar: () -> Unit, elegir: (Resultado) -> Unit) {
+    Modal("Resultado", cerrar) {
+        Column {
+            ORDEN_RESULTADOS.forEachIndexed { i, r ->
+                if (i > 0) HorizontalDivider()
+                FilaSeleccion(textoResultado(r), activa = r == actual) { elegir(r) }
+            }
+        }
+    }
+}
+
+/** Modal limpio de venta: solo el campo Cobrado. */
+@Composable
+fun ModalVender(cerrar: () -> Unit, vender: (Dinero) -> Unit) {
+    var cobrado by remember { mutableStateOf("") }
+    Modal("Vender boleto", cerrar, confirmar = {
+        leerDineroOCero(cobrado)?.let(vender)
+    }, textoConfirmar = "Vender") {
+        CampoFormulario(cobrado, { cobrado = it }, "Cobrado", Modifier.fillMaxWidth(), numerico = true)
+    }
+}
+
+/** Modal de liquidación: retorno sugerido editable, vacío si no se puede calcular. */
+@Composable
+fun ModalLiquidar(boleto: Boleto, cerrar: () -> Unit, liquidar: (Dinero) -> Unit) {
+    var retorno by remember(boleto.id) {
+        mutableStateOf(boleto.retornoSugerido()?.editable().orEmpty())
+    }
+    Modal("Liquidar", cerrar, confirmar = {
+        leerDineroOCero(retorno)?.let(liquidar)
+    }, textoConfirmar = "Liquidar") {
+        CampoFormulario(retorno, { retorno = it }, "Retorno", Modifier.fillMaxWidth(), numerico = true)
+    }
+}
+
+/**
+ * Corregir con clave y motivo. Si [etiquetaImporte] no es nula, también
+ * pide el importe nuevo (corregir retorno o cobrado).
+ */
+@Composable
+fun ModalCorregir(
+    etiquetaImporte: String? = null, importeInicial: String = "",
+    cerrar: () -> Unit, corregir: (importe: Dinero?, clave: String, motivo: String) -> Unit,
+) {
+    var importe by remember { mutableStateOf(importeInicial) }
+    var clave by remember { mutableStateOf("") }
+    var motivo by remember { mutableStateOf("") }
+    Modal("Corregir", cerrar, confirmar = {
+        val dinero = if (etiquetaImporte == null) null else leerDineroOCero(importe)
+        if (etiquetaImporte == null || dinero != null) corregir(dinero, clave, motivo)
+    }, textoConfirmar = "Corregir") {
+        if (etiquetaImporte != null) {
+            CampoFormulario(importe, { importe = it }, etiquetaImporte, Modifier.fillMaxWidth(), numerico = true)
+        }
+        CampoFormulario(clave, { clave = it.take(4) }, "Clave", Modifier.fillMaxWidth(), clave = true)
+        CampoTextoLargo(motivo, { motivo = it }, "Motivo", Modifier.fillMaxWidth())
+    }
+}
+
 @Composable
 fun DetalleBoleto(vm: BetViewModel, id: Long, editar: () -> Unit) {
     val b = vm.apuestas.boletos.firstOrNull { it.id == id } ?: return
+    var tocada by remember { mutableStateOf<Seleccion?>(null) }
+    var correccion by remember { mutableStateOf<Pair<Seleccion, Resultado>?>(null) }
+    var liquidando by remember { mutableStateOf(false) }
+
     Boletin(vm, b, null)
     b.selecciones.groupBy { it.eventoId }.values.forEach { grupo ->
         val e = vm.apuestas.eventos[grupo.first().eventoId]
         // Sin alto fijo: si el evento ocupa dos líneas, lo jugado no se corta.
         Tarjeta(alto = null) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text(e?.nombre ?: "${nombre(vm.fichas, e?.visitanteId)} @ ${nombre(vm.fichas, e?.localId)}", Modifier.weight(1f), fontSize = 16.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    e?.nombre ?: "${nombre(vm.fichas, e?.visitanteId)} @ ${nombre(vm.fichas, e?.localId)}",
+                    Modifier.weight(1f), fontSize = 16.sp,
+                )
                 Text(grupo.first().cuota?.toPlainString() ?: "-")
             }
             HorizontalDivider()
             grupo.forEach { s ->
-                Text(
-                    corto(s.objetivo, s.mercado.id, s.linea, e?.localId, e?.visitanteId, vm.fichas),
-                    Modifier.fillMaxWidth().clickable { editarBoleto(vm, b, b.selecciones.indexOf(s)); editar() }
-                        .padding(vertical = 6.dp),
-                )
+                Row(
+                    Modifier.fillMaxWidth().clickable { tocada = s }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        corto(s.objetivo, s.mercado.id, s.linea, e?.localId, e?.visitanteId, vm.fichas),
+                        Modifier.weight(1f),
+                    )
+                    Text(
+                        textoResultado(s.resultado),
+                        color = colorEstado(EstadoBoleto.valueOf(s.resultado.name)),
+                    )
+                }
             }
         }
     }
-    if (b.nota.isNotBlank()) Text("Nota: ${b.nota}", maxLines = 2)
+    if (b.nota.isNotBlank()) Text("Nota: ${b.nota}")
+    if (b.puedeLiquidar()) {
+        Button({ liquidando = true }, Modifier.fillMaxWidth()) { Text("Liquidar") }
+    }
+
+    tocada?.let { s ->
+        ModalResultado(s.resultado, cerrar = { tocada = null }) { elegido ->
+            tocada = null
+            when {
+                elegido == s.resultado -> Unit
+                s.resultado == Resultado.PENDIENTE ->
+                    vm.hacer { vm.casos.marcarResultado(b, s.id, elegido) }
+                else -> correccion = s to elegido
+            }
+        }
+    }
+    correccion?.let { (s, elegido) ->
+        ModalCorregir(cerrar = { correccion = null }) { _, clave, motivo ->
+            vm.hacer({ correccion = null }) {
+                vm.casos.corregirResultado(b, s.id, elegido, clave, motivo)
+            }
+        }
+    }
+    if (liquidando) {
+        ModalLiquidar(b, cerrar = { liquidando = false }) { retorno ->
+            vm.hacer({ liquidando = false }) { vm.casos.liquidar(b, retorno) }
+        }
+    }
+}
+
+/** Papelera: boletos eliminados con el mismo ticket, restaurar o borrar definitivo. */
+@Composable
+fun Papelera(vm: BetViewModel) {
+    if (vm.papelera.isEmpty()) {
+        Text("No hay boletos en la papelera.")
+        return
+    }
+    vm.papelera.forEach { b ->
+        var menu by remember(b.id) { mutableStateOf(false) }
+        var confirmar by remember(b.id) { mutableStateOf(false) }
+        Boletin(vm, b, opciones = {
+            Box {
+                IconButton({ menu = true }) { Icon(IconoMas, "Opciones") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Restaurar") }, {
+                        menu = false
+                        vm.hacer { vm.casos.restaurarBoleto(b) }
+                    })
+                    DropdownMenuItem({ Text("Eliminar definitivo", color = Perdida) }, {
+                        menu = false; confirmar = true
+                    })
+                }
+            }
+        })
+        if (confirmar) {
+            Confirmar("¿Eliminar definitivo? No se puede recuperar.", { confirmar = false }) {
+                vm.hacer { vm.casos.eliminarDefinitivo(b) }
+            }
+        }
+    }
 }

@@ -3,6 +3,7 @@ package com.bet.presentation
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -38,6 +39,7 @@ fun BetApp(casos: Casos) {
     val vm = viewModel { BetViewModel(casos) }
     MaterialTheme(colorScheme = colores(if (vm.color == 0) Grafito else Color(vm.color))) {
         Surface(Modifier.fillMaxSize(), color = Fondo) {
+            LaunchedEffect(vm.abierto) { if (vm.abierto) vm.revisarRespaldo() }
             if (vm.abierto) Principal(vm) else Bloqueo(vm)
             vm.aviso?.let { Aviso(it) { vm.aviso = null } }
         }

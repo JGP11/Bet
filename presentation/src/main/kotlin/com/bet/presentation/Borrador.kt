@@ -33,6 +33,10 @@ class Borrador {
     var soloUna by mutableStateOf(false)
     var editando by mutableStateOf(-1)
     var agregadas by mutableStateOf(listOf<SeleccionNueva>())
+    /** Resultado de cada selección al editar un boleto que ya existe. */
+    var resultados by mutableStateOf(listOf<Resultado>())
+    /** Con resultados, monto/cuota/cuenta quedan bloqueados. */
+    val bloqueado get() = id != 0L && resultados.any { it != Resultado.PENDIENTE }
 
     var cuenta by mutableStateOf(0L)
     var moneda by mutableStateOf("")
@@ -76,6 +80,7 @@ class Borrador {
             SeleccionNueva(e.fecha, fichas.firstOrNull { it.id == e.competicionId }?.deporteId ?: 0, e.competicionId,
                 e.localId, e.visitanteId, e.nombre, s.mercado, s.objetivo, s.linea, s.cuota, s.enVivo)
         }
+        resultados = b.selecciones.map { it.resultado }
         id = b.id; paso = 1
         agregadas.lastOrNull()?.let { fecha = it.fecha; deporte = it.deporteId; competicion = it.competicionId }
         cuenta = b.cuentaId; moneda = b.moneda; monto = b.monto.editable()

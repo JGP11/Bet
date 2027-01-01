@@ -38,7 +38,7 @@ private val eventoEjemplo = Evento(
 private val fichasEjemplo = listOf(
     Ficha(10, Lista.PARTICIPANTE, "Real Madrid"),
     Ficha(11, Lista.PARTICIPANTE, "Barcelona"),
-)
+) + (1L..6L).map { Ficha(it, Lista.COMPETICION, "Competición $it", deporteId = 5) }
 
 private class RepoEjemplo : Repositorio {
     override suspend fun cuentas() = listOf(cuentaEjemplo)
@@ -108,8 +108,8 @@ class InicioPaparazziTest {
 
     @Test fun modalEquipo() {
         val vm = crearVm(grafico = true)
-        // Seis competiciones: solo deben verse 3, el resto con desplazamiento.
-        vm.fichas = (1L..6L).map { Ficha(it, Lista.COMPETICION, "Competición $it", deporteId = 5) }
+        // Las fichas de ejemplo traen seis competiciones: solo deben verse
+        // 3, el resto con desplazamiento dentro de la lista.
         paparazzi.snapshot {
             MaterialTheme(colorScheme = colores(Grafito)) {
                 Surface(Modifier.fillMaxSize(), color = Fondo) {

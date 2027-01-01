@@ -491,6 +491,12 @@ fun ModalCorregir(
 @Composable
 fun DetalleBoleto(vm: BetViewModel, id: Long, editar: () -> Unit) {
     val b = vm.apuestas.boletos.firstOrNull { it.id == id } ?: return
+    DetalleBoletoContenido(vm, b)
+}
+
+/** Contenido del detalle, separado para poder capturarlo en Paparazzi. */
+@Composable
+internal fun DetalleBoletoContenido(vm: BetViewModel, b: Boleto) {
     var tocada by remember { mutableStateOf<Seleccion?>(null) }
     var correccion by remember { mutableStateOf<Pair<Seleccion, Resultado>?>(null) }
     var liquidando by remember { mutableStateOf(false) }
@@ -558,12 +564,16 @@ fun DetalleBoleto(vm: BetViewModel, id: Long, editar: () -> Unit) {
 
 /** Papelera: boletos eliminados con el mismo ticket, restaurar o borrar definitivo. */
 @Composable
-fun Papelera(vm: BetViewModel) {
-    if (vm.papelera.isEmpty()) {
+fun Papelera(vm: BetViewModel) = PapeleraContenido(vm, vm.papelera)
+
+/** Contenido de la papelera, separado para poder capturarlo en Paparazzi. */
+@Composable
+internal fun PapeleraContenido(vm: BetViewModel, boletos: List<Boleto>) {
+    if (boletos.isEmpty()) {
         Text("No hay boletos en la papelera.")
         return
     }
-    vm.papelera.forEach { b ->
+    boletos.forEach { b ->
         var menu by remember(b.id) { mutableStateOf(false) }
         var confirmar by remember(b.id) { mutableStateOf(false) }
         Boletin(vm, b, opciones = {

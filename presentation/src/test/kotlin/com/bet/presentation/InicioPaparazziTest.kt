@@ -170,13 +170,14 @@ class InicioPaparazziTest {
             nota = "Nota completa del boleto, sin cortarse aunque ocupe más de dos líneas en la pantalla del teléfono.",
         )
         vm.apuestas = Apuestas(listOf(boleto), mapOf(1L to eventoEjemplo))
+        vm.fichas = fichasEjemplo
         paparazzi.snapshot {
             MaterialTheme(colorScheme = colores(Grafito)) {
                 Surface(Modifier.fillMaxSize(), color = Fondo) {
                     Column(
                         Modifier.padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) { DetalleBoleto(vm, 9) {} }
+                    ) { DetalleBoletoContenido(vm, boleto) }
                 }
             }
         }
@@ -214,14 +215,14 @@ class InicioPaparazziTest {
 
     @Test fun papelera() {
         val vm = crearVm(grafico = true)
-        vm.papelera = listOf(boletoEjemplo.copy(id = 7, eliminado = true))
+        val eliminado = boletoEjemplo.copy(id = 7, eliminado = true)
         paparazzi.snapshot {
             MaterialTheme(colorScheme = colores(Grafito)) {
                 Surface(Modifier.fillMaxSize(), color = Fondo) {
                     Column(
                         Modifier.padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) { Papelera(vm) }
+                    ) { PapeleraContenido(vm, listOf(eliminado)) }
                 }
             }
         }

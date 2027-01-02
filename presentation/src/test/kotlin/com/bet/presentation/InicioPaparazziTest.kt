@@ -41,6 +41,16 @@ private val fichasEjemplo = listOf(
     Ficha(20, Lista.MERCADO, "Ganador", deporteId = 5),
 ) + (1L..6L).map { Ficha(it, Lista.COMPETICION, "Competición $it", deporteId = 5) }
 
+// Cinco boletos, el primero ganado: en Inicio solo deben verse 3, con o
+// sin gráfico, y se ve el estado del ticket. Van en el repo de ejemplo
+// para que la recarga del ViewModel no pise la captura con un solo boleto.
+private val boletosEjemplo = (1L..5L).map {
+    if (it == 1L) boletoEjemplo.copy(
+        id = it,
+        selecciones = boletoEjemplo.selecciones.map { s -> s.copy(resultado = Resultado.GANADA) },
+    ) else boletoEjemplo.copy(id = it)
+}
+
 private class RepoEjemplo : Repositorio {
     override suspend fun cuentas() = listOf(cuentaEjemplo)
     override suspend fun movimientos() = listOf(depositoEjemplo)
@@ -53,7 +63,7 @@ private class RepoEjemplo : Repositorio {
     override suspend fun borrar(cuenta: Cuenta) {}
     override suspend fun guardar(movimiento: Movimiento) {}
     override suspend fun borrar(movimiento: Movimiento) {}
-    override suspend fun boletos() = listOf(boletoEjemplo)
+    override suspend fun boletos() = boletosEjemplo
     override suspend fun eventos() = listOf(eventoEjemplo)
     override suspend fun guardarApuesta(boleto: Boleto, eventosNuevos: List<Evento>) {}
     override suspend fun exportar() = ""
@@ -250,15 +260,7 @@ class InicioPaparazziTest {
             )
         )
         vm.fichas = fichasEjemplo
-        // Cinco boletos: en Inicio solo deben verse 3, con o sin gráfico.
-        // El primero ganado, para ver el estado del ticket en la captura.
-        val boletos = (1L..5L).map {
-            if (it == 1L) boletoEjemplo.copy(
-                id = it,
-                selecciones = boletoEjemplo.selecciones.map { s -> s.copy(resultado = Resultado.GANADA) },
-            ) else boletoEjemplo.copy(id = it)
-        }
-        vm.apuestas = Apuestas(boletos, mapOf(1L to eventoEjemplo))
+        vm.apuestas = Apuestas(boletosEjemplo, mapOf(1L to eventoEjemplo))
         vm.evolucion = listOf(
             Punto(LocalDate.of(2026, 12, 1), Dinero(18000)),
             Punto(LocalDate.of(2026, 12, 10), Dinero(19500)),

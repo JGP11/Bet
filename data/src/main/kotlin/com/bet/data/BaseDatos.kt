@@ -90,14 +90,6 @@ interface BetDao {
         selecciones.forEach { poner(it) }
     }
 
-    @Transaction
-    suspend fun reemplazarApuestas(
-        e: List<EventoE>, b: List<BoletoE>, s: List<SeleccionE>, c: List<CorreccionE> = emptyList(),
-    ) {
-        vaciarCorrecciones(); vaciarEventos(); vaciarBoletos(); vaciarSelecciones()
-        e.forEach { poner(it) }; b.forEach { poner(it) }; s.forEach { poner(it) }; c.forEach { poner(it) }
-    }
-
     @Query("SELECT * FROM ficha") suspend fun fichas(): List<FichaE>
     @Query("SELECT * FROM ficha_competicion") suspend fun vinculos(): List<FichaCompeticionE>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun poner(f: FichaE): Long
@@ -152,21 +144,29 @@ interface BetDao {
     @Query("DELETE FROM cuenta") suspend fun vaciarCuentas()
     @Query("DELETE FROM movimiento") suspend fun vaciarMovimientos()
 
+    /**
+     * Restaurar un respaldo es todo o nada: una sola transacción para
+     * apuestas, cuentas, catálogo y movimientos. Si algo falla al insertar,
+     * Room revierte y los datos actuales quedan intactos.
+     */
     @Transaction
-    suspend fun reemplazar(
-        cuentas: List<CuentaE>, monedas: List<MonedaE>, movimientos: List<MovimientoE>,
-        fichas: List<FichaE>, vinculos: List<FichaCompeticionE>,
+    suspend fun reemplazarTodo(
+        eventos: List<EventoE>, boletos: List<BoletoE>, selecciones: List<SeleccionE>,
+        correcciones: List<CorreccionE>, cuentas: List<CuentaE>, monedas: List<MonedaE>,
+        movimientos: List<MovimientoE>, fichas: List<FichaE>, vinculos: List<FichaCompeticionE>,
     ) {
-        vaciarVinculos()
-        vaciarFichas()
-        fichas.forEach { poner(it) }
-        vinculos.forEach { vincular(it) }
-        vaciarMovimientos()
-        vaciarCuentas()
-        vaciarMonedas()
+        vaciarCorrecciones(); vaciarEventos(); vaciarBoletos(); vaciarSelecciones()
+        vaciarVinculos(); vaciarFichas(); vaciarMovimientos(); vaciarCuentas(); vaciarMonedas()
+
         cuentas.forEach { insertar(it) }
         monedas.forEach { insertar(it) }
         movimientos.forEach { insertar(it) }
+        fichas.forEach { poner(it) }
+        vinculos.forEach { vincular(it) }
+        eventos.forEach { poner(it) }
+        boletos.forEach { poner(it) }
+        selecciones.forEach { poner(it) }
+        correcciones.forEach { poner(it) }
     }
 }
 

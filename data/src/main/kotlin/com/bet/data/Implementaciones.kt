@@ -13,8 +13,10 @@ import java.security.SecureRandom
 import java.time.LocalDateTime
 import java.time.LocalDate
 import java.math.BigDecimal
+import java.math.BigInteger
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -189,59 +191,340 @@ class RepositorioRoom(private val dao: BetDao) : Repositorio, CatalogoRepositori
         }))
         .toString()
 
-    /** Se lee todo antes de tocar la base: un archivo malo no borra nada. */
+    private data class RespaldoLeido(
+        val eventos: List<EventoE>, val boletos: List<BoletoE>, val selecciones: List<SeleccionE>,
+        val correcciones: List<CorreccionE>, val cuentas: List<CuentaE>, val monedas: List<MonedaE>,
+        val movimientos: List<MovimientoE>, val fichas: List<FichaE>, val vinculos: List<FichaCompeticionE>,
+    )
+
+    /**
+     * Se lee y se valida TODO antes de tocar la base, y se aplica en una
+     * sola transacción: un archivo malo o corrupto no borra ni reemplaza
+     * nada, ni siquiera una mitad.
+     */
     override suspend fun importar(texto: String) {
+        val datos = try {
+            leerRespaldo(texto)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e.message == "Respaldo de otra versión") throw e
+            throw IllegalArgumentException("Respaldo no válido", e)
+        }
+        try {
+            dao.reemplazarTodo(
+                datos.eventos, datos.boletos, datos.selecciones, datos.correcciones,
+                datos.cuentas, datos.monedas, datos.movimientos, datos.fichas, datos.vinculos,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw IllegalStateException("No se pudo restaurar el respaldo", e)
+        }
+    }
+
+    private fun leerRespaldo(texto: String): RespaldoLeido {
+        fun invalido(): Nothing = throw IllegalArgumentException("Respaldo no válido")
+        fun exigir(condicion: Boolean) { if (!condicion) invalido() }
+
         val o = JSONObject(texto)
-        require(o.getInt("version") in 1..6) { "Respaldo de otra versión" }
-        fun lista(n: String) = o.getJSONArray(n).let { a -> List(a.length()) { a.getJSONObject(it) } }
-        val cuentas = lista("cuentas").map { CuentaE(it.getLong("id"), it.getString("nombre")) }
+        fun campo(obj: JSONObject, nombre: String): Any {
+            if (!obj.has(nombre) || obj.isNull(nombre)) invalido()
+            return obj.get(nombre)
+        }
+        fun entero(obj: JSONObject, nombre: String): Long = when (val v = campo(obj, nombre)) {
+            is Int -> v.toLong()
+            is Long -> v
+            is BigInteger -> try { v.longValueExact() } catch (e: ArithmeticException) { invalido() }
+            else -> invalido()
+        }
+        fun id(obj: JSONObject, nombre: String = "id"): Long = entero(obj, nombre).also { exigir(it > 0) }
+        fun referencia(obj: JSONObject, nombre: String): Long = entero(obj, nombre).also { exigir(it >= 0) }
+        fun texto(obj: JSONObject, nombre: String, maximo: Int = 5_000): String {
+            val v = campo(obj, nombre)
+            if (v !is String || v.length > maximo) invalido()
+            return v
+        }
+        fun textoOpcional(obj: JSONObject, nombre: String, defecto: String = "", maximo: Int = 5_000): String =
+            if (!obj.has(nombre)) defecto else texto(obj, nombre, maximo)
+        fun nombre(obj: JSONObject, nombre: String = "nombre"): String =
+            texto(obj, nombre, 1_000).also { exigir(it.isNotBlank()) }
+        fun booleano(obj: JSONObject, nombre: String): Boolean {
+            val v = campo(obj, nombre)
+            if (v !is Boolean) invalido()
+            return v
+        }
+        fun booleanoOpcional(obj: JSONObject, nombre: String): Boolean =
+            if (!obj.has(nombre)) false else booleano(obj, nombre)
+        fun lista(nombre: String, requerida: Boolean): List<JSONObject> {
+            if (!o.has(nombre)) {
+                if (requerida) invalido()
+                return emptyList()
+            }
+            val v = campo(o, nombre)
+            if (v !is JSONArray) invalido()
+            return List(v.length()) { i ->
+                val item = v.get(i)
+                if (item !is JSONObject) invalido()
+                item
+            }
+        }
+        fun <T> sinDuplicados(items: List<T>, clave: (T) -> Any) {
+            exigir(items.map(clave).toSet().size == items.size)
+        }
+        fun fecha(obj: JSONObject, nombre: String): String {
+            val v = texto(obj, nombre, 40)
+            val parsed = try { LocalDate.parse(v) } catch (e: Exception) { invalido() }
+            exigir(parsed.year in 1900..2200)
+            return v
+        }
+        fun fechaHora(obj: JSONObject, nombre: String): String {
+            val v = texto(obj, nombre, 60)
+            val parsed = try { LocalDateTime.parse(v) } catch (e: Exception) { invalido() }
+            exigir(parsed.year in 1900..2200)
+            return v
+        }
+        fun centimos(obj: JSONObject, nombre: String, minimo: Long): Long =
+            entero(obj, nombre).also { exigir(it in minimo..99_999_999_999_999L) }
+        fun centimosOpcionales(obj: JSONObject, nombre: String): Long? =
+            if (!obj.has(nombre) || obj.isNull(nombre)) null else centimos(obj, nombre, 0)
+        fun decimal(texto: String): BigDecimal {
+            exigir(Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?").matches(texto))
+            val valor = try { BigDecimal(texto) } catch (e: Exception) { invalido() }
+            exigir(valor.scale() <= 30)
+            return valor
+        }
+        fun cuota(texto: String): BigDecimal =
+            decimal(texto).also { exigir(it > BigDecimal.ONE && it <= BigDecimal(999_999_999)) }
+        fun codigoMoneda(valor: String): String =
+            valor.also { exigir(it.length in 1..5 && it.none { c -> c.isWhitespace() || c.isISOControl() }) }
+
+        val version = entero(o, "version")
+        require(version in 1..6) { "Respaldo de otra versión" }
+
+        val cuentasJson = lista("cuentas", requerida = true)
+        val cuentas = cuentasJson.map { CuentaE(id(it), nombre(it)) }
+        exigir(cuentas.isNotEmpty())
+        sinDuplicados(cuentas) { it.id }
+        val cuentaIds = cuentas.map { it.id }.toSet()
+
         // Antes de la versión 4 cada cuenta tenía una sola moneda.
-        val anterior = if (o.has("monedas")) emptyMap() else
-            lista("cuentas").associate { it.getLong("id") to it.getString("moneda") }
-        val monedas = if (o.has("monedas")) lista("monedas").map { MonedaE(it.getLong("cuentaId"), it.getString("codigo")) }
-            else anterior.map { MonedaE(it.key, it.value) }
-        val movimientos = lista("movimientos").map {
-            Movimiento.Tipo.valueOf(it.getString("tipo"))
-            LocalDateTime.parse(it.getString("fecha"))
-            val cuentaId = it.getLong("cuentaId")
-            MovimientoE(it.getLong("id"), cuentaId, it.getString("tipo"), it.getLong("centimos"), it.getString("fecha"),
-                it.optString("nota"), it.optString("moneda", anterior[cuentaId].orEmpty()))
+        val monedas = if (o.has("monedas")) {
+            lista("monedas", requerida = version >= 4).map {
+                MonedaE(id(it, "cuentaId"), codigoMoneda(texto(it, "codigo", 5)))
+            }
+        } else {
+            exigir(version < 4)
+            cuentasJson.map { MonedaE(id(it), codigoMoneda(texto(it, "moneda", 5))) }
         }
-        val fichas = (if (o.has("fichas")) lista("fichas") else emptyList())
-            .filter { it.getString("lista") != "CASA" }.map {
-            Lista.valueOf(it.getString("lista"))
-            FichaE(it.getLong("id"), it.getString("lista"), it.getString("nombre"), it.getLong("deporteId"),
-                it.getString("tipoEvento"), it.getBoolean("usaLinea"), it.getBoolean("esDeJugador"), it.getBoolean("oculto"))
+        sinDuplicados(monedas) { it.cuentaId to it.codigo }
+        exigir(monedas.all { it.cuentaId in cuentaIds })
+        val monedasPorCuenta = monedas.groupBy({ it.cuentaId }, { it.codigo })
+        exigir(cuentas.all { !monedasPorCuenta[it.id].isNullOrEmpty() })
+
+        val movimientos = lista("movimientos", requerida = true).map {
+            val cuentaId = id(it, "cuentaId")
+            val moneda = if (version >= 4 || it.has("moneda")) codigoMoneda(texto(it, "moneda", 5))
+                else monedasPorCuenta[cuentaId]?.singleOrNull() ?: invalido()
+            MovimientoE(
+                id(it), cuentaId,
+                texto(it, "tipo", 20).also { tipo ->
+                    exigir(Movimiento.Tipo.entries.any { t -> t.name == tipo })
+                },
+                centimos(it, "centimos", 1), fechaHora(it, "fecha"),
+                textoOpcional(it, "nota"), moneda,
+            )
         }
-        val vinculos = (if (o.has("vinculos")) lista("vinculos") else emptyList()).map {
-            FichaCompeticionE(it.getLong("fichaId"), it.getLong("competicionId"))
+        sinDuplicados(movimientos) { it.id }
+        exigir(movimientos.all { it.cuentaId in cuentaIds && it.moneda in monedasPorCuenta[it.cuentaId].orEmpty() })
+
+        val fichas = lista("fichas", requerida = version >= 3).mapNotNull {
+            val listaNombre = texto(it, "lista", 20)
+            // Las casas viejas se descartan, como hasta ahora.
+            if (listaNombre == "CASA") {
+                id(it); nombre(it); referencia(it, "deporteId"); texto(it, "tipoEvento", 30)
+                booleano(it, "usaLinea"); booleano(it, "esDeJugador"); booleano(it, "oculto")
+                null
+            } else {
+                exigir(Lista.entries.any { l -> l.name == listaNombre })
+                val tipoEvento = texto(it, "tipoEvento", 30)
+                if (listaNombre == Lista.DEPORTE.name) {
+                    exigir(TipoEvento.entries.any { t -> t.name == tipoEvento })
+                } else {
+                    exigir(tipoEvento.isEmpty() || TipoEvento.entries.any { t -> t.name == tipoEvento })
+                }
+                FichaE(
+                    id(it), listaNombre, nombre(it), referencia(it, "deporteId"), tipoEvento,
+                    booleano(it, "usaLinea"), booleano(it, "esDeJugador"), booleano(it, "oculto"),
+                )
+            }
         }
-        fun opcional(n: String) = if (o.has(n)) lista(n) else emptyList()
-        val eventos = opcional("eventos").map {
-            EventoE(it.getLong("id"), it.getLong("competicionId"), it.getString("fecha"), it.getString("nombre"),
-                it.getLong("localId"), it.getLong("visitanteId"))
+        sinDuplicados(fichas) { it.id }
+        sinDuplicados(fichas) { Triple(it.lista, it.deporteId, normalizar(it.nombre)) }
+        val fichaPorId = fichas.associateBy { it.id }
+        fun ficha(id: Long, lista: Lista? = null): FichaE {
+            val f = fichaPorId[id] ?: invalido()
+            if (lista != null && f.lista != lista.name) invalido()
+            return f
         }
-        fun centimosOpcionales(o: JSONObject, nombre: String) =
-            if (o.has(nombre) && !o.isNull(nombre)) o.getLong(nombre) else null
-        val boletos = opcional("boletos").map {
-            BoletoE(it.getLong("id"), it.getLong("cuentaId"), it.getString("moneda"), it.getLong("centimos"), it.getString("cuota"),
-                it.getBoolean("gratis"), it.getString("creado"), it.getString("nota"), it.getBoolean("eliminado"),
-                centimosOpcionales(it, "ventaCentimos"), centimosOpcionales(it, "pagoRealCentimos"),
-                it.optBoolean("editado"))
+        fichas.forEach {
+            if (it.lista == Lista.DEPORTE.name) exigir(it.deporteId == 0L)
+            else ficha(it.deporteId, Lista.DEPORTE)
         }
-        val selecciones = opcional("selecciones").map {
-            val resultado = it.optString("resultado", "PENDIENTE")
-            require(Resultado.entries.any { r -> r.name == resultado }) { "Respaldo con resultado no válido" }
-            SeleccionE(it.getLong("boletoId"), it.getLong("id"), it.getLong("eventoId"), it.getLong("mercadoId"),
-                it.getBoolean("usaLinea"), it.getBoolean("esDeJugador"), it.getString("objetivo"), it.getString("ids"),
-                it.getString("cuota"), it.getString("linea"), it.getBoolean("enVivo"), resultado)
+
+        val vinculos = lista("vinculos", requerida = version >= 3).map {
+            FichaCompeticionE(id(it, "fichaId"), id(it, "competicionId"))
         }
-        val correcciones = opcional("correcciones").map {
-            CorreccionE(0, it.getLong("boletoId"), it.getString("campo"), it.getString("valorAnterior"),
-                it.getString("motivo"), it.optString("fecha"))
+        sinDuplicados(vinculos) { it.fichaId to it.competicionId }
+        vinculos.forEach {
+            val participante = ficha(it.fichaId, Lista.PARTICIPANTE)
+            val competicion = ficha(it.competicionId, Lista.COMPETICION)
+            exigir(participante.deporteId == competicion.deporteId)
         }
-        dao.reemplazarApuestas(eventos, boletos, selecciones, correcciones)
-        dao.reemplazar(cuentas, monedas, movimientos, fichas, vinculos)
+
+        val eventos = lista("eventos", requerida = version >= 5).map {
+            EventoE(
+                id(it), id(it, "competicionId"), fecha(it, "fecha"), texto(it, "nombre", 1_000),
+                referencia(it, "localId"), referencia(it, "visitanteId"),
+            )
+        }
+        sinDuplicados(eventos) { it.id }
+        val eventoPorId = eventos.associateBy { it.id }
+        eventos.forEach { evento ->
+            val competicion = ficha(evento.competicionId, Lista.COMPETICION)
+            exigir((evento.localId == 0L) == (evento.visitanteId == 0L))
+            if (evento.localId == 0L) {
+                exigir(evento.nombre.isNotBlank())
+            } else {
+                exigir(evento.localId != evento.visitanteId)
+                listOf(evento.localId, evento.visitanteId).forEach { equipoId ->
+                    exigir(ficha(equipoId, Lista.PARTICIPANTE).deporteId == competicion.deporteId)
+                }
+            }
+        }
+
+        val boletos = lista("boletos", requerida = version >= 5).map {
+            val cuotaTexto = texto(it, "cuota", 40)
+            cuota(cuotaTexto)
+            val venta = centimosOpcionales(it, "ventaCentimos")
+            val pagoReal = centimosOpcionales(it, "pagoRealCentimos")
+            exigir(venta == null || pagoReal == null)
+            BoletoE(
+                id(it), id(it, "cuentaId"), codigoMoneda(texto(it, "moneda", 5)),
+                centimos(it, "centimos", 1), cuotaTexto, booleano(it, "gratis"),
+                fechaHora(it, "creado"), texto(it, "nota"), booleano(it, "eliminado"),
+                venta, pagoReal,
+                if (version >= 6) booleano(it, "editado") else booleanoOpcional(it, "editado"),
+            )
+        }
+        sinDuplicados(boletos) { it.id }
+        val boletoPorId = boletos.associateBy { it.id }
+        exigir(boletos.all { it.cuentaId in cuentaIds && it.moneda in monedasPorCuenta[it.cuentaId].orEmpty() })
+
+        val selecciones = lista("selecciones", requerida = version >= 5).map {
+            val resultado = if (version >= 6 || it.has("resultado")) texto(it, "resultado", 20) else "PENDIENTE"
+            exigir(Resultado.entries.any { r -> r.name == resultado })
+            val cuotaTexto = texto(it, "cuota", 40)
+            if (cuotaTexto.isNotEmpty()) cuota(cuotaTexto)
+            val lineaTexto = texto(it, "linea", 40)
+            if (lineaTexto.isNotEmpty()) {
+                exigir(decimal(lineaTexto).abs() <= BigDecimal(999_999_999))
+            }
+            SeleccionE(
+                id(it, "boletoId"), id(it), id(it, "eventoId"), id(it, "mercadoId"),
+                booleano(it, "usaLinea"), booleano(it, "esDeJugador"), texto(it, "objetivo", 20),
+                texto(it, "ids", 500), cuotaTexto, lineaTexto, booleano(it, "enVivo"), resultado,
+            )
+        }
+        sinDuplicados(selecciones) { it.boletoId to it.id }
+        exigir(boletos.all { boleto -> selecciones.any { it.boletoId == boleto.id } })
+
+        fun idsObjetivo(seleccion: SeleccionE): List<Long> {
+            if (seleccion.ids.isEmpty()) return emptyList()
+            return seleccion.ids.split(",").map { parte ->
+                exigir(Regex("[1-9][0-9]*").matches(parte))
+                parte.toLongOrNull() ?: invalido()
+            }
+        }
+        selecciones.forEach { seleccion ->
+            exigir(seleccion.boletoId in boletoPorId)
+            val evento = eventoPorId[seleccion.eventoId] ?: invalido()
+            val competicion = ficha(evento.competicionId, Lista.COMPETICION)
+            val mercado = ficha(seleccion.mercadoId, Lista.MERCADO)
+            exigir(mercado.deporteId == competicion.deporteId)
+            exigir(seleccion.usaLinea == mercado.usaLinea && seleccion.esDeJugador == mercado.esDeJugador)
+            exigir(seleccion.usaLinea == seleccion.linea.isNotEmpty())
+
+            val ids = idsObjetivo(seleccion)
+            fun referenciaObjetivo(id: Long, lista: Lista) =
+                exigir(ficha(id, lista).deporteId == competicion.deporteId)
+            when (seleccion.objetivo) {
+                "local", "visitante" -> {
+                    exigir(ids.isEmpty() && evento.localId != 0L && evento.visitanteId != 0L)
+                }
+                "evento" -> exigir(ids.isEmpty())
+                "jugador" -> {
+                    exigir(ids.size == 1)
+                    referenciaObjetivo(ids[0], Lista.JUGADOR)
+                }
+                "participante" -> {
+                    exigir(ids.size == 1)
+                    referenciaObjetivo(ids[0], Lista.PARTICIPANTE)
+                }
+                "duelo" -> {
+                    exigir(ids.size == 2 && ids[0] != ids[1])
+                    ids.forEach { referenciaObjetivo(it, Lista.PARTICIPANTE) }
+                }
+                "orden" -> {
+                    exigir(ids.size >= 2 && ids.toSet().size == ids.size)
+                    ids.forEach { referenciaObjetivo(it, Lista.PARTICIPANTE) }
+                }
+                else -> invalido()
+            }
+            exigir(seleccion.esDeJugador == (seleccion.objetivo == "jugador"))
+        }
+
+        // Las reglas de dominio también mandan al restaurar.
+        boletos.forEach { boleto ->
+            val deDominio = Boleto(
+                boleto.id, boleto.cuentaId, Dinero(boleto.centimos), BigDecimal(boleto.cuota),
+                selecciones.filter { it.boletoId == boleto.id }.map { s ->
+                    Seleccion(
+                        s.id, s.eventoId, Mercado(s.mercadoId, s.usaLinea, s.esDeJugador),
+                        objetivo(s.objetivo, idsObjetivo(s)),
+                        s.cuota.takeIf { it.isNotEmpty() }?.let { BigDecimal(it) },
+                        s.linea.takeIf { it.isNotEmpty() }?.let { BigDecimal(it) },
+                        s.enVivo, Resultado.valueOf(s.resultado),
+                    )
+                },
+                esGratis = boleto.gratis,
+                venta = boleto.ventaCentimos?.let { Dinero(it) },
+                pagoReal = boleto.pagoRealCentimos?.let { Dinero(it) },
+                eliminado = boleto.eliminado, editado = boleto.editado,
+                moneda = boleto.moneda, creado = LocalDateTime.parse(boleto.creado), nota = boleto.nota,
+            )
+            exigir(deDominio.validar().isEmpty())
+        }
+
+        val correcciones = lista("correcciones", requerida = version >= 6).map {
+            val fecha = textoOpcional(it, "fecha", "", 60)
+            if (fecha.isNotEmpty()) {
+                val parsed = try { LocalDateTime.parse(fecha) } catch (e: Exception) { invalido() }
+                exigir(parsed.year in 1900..2200)
+            } else {
+                exigir(version < 6)
+            }
+            CorreccionE(
+                0, id(it, "boletoId"), texto(it, "campo", 100).also { campo -> exigir(campo.isNotBlank()) },
+                texto(it, "valorAnterior"), texto(it, "motivo").also { motivo -> exigir(motivo.isNotBlank()) },
+                fecha,
+            )
+        }
+        exigir(correcciones.all { it.boletoId in boletoPorId })
+
+        return RespaldoLeido(
+            eventos, boletos, selecciones, correcciones, cuentas, monedas, movimientos, fichas, vinculos,
+        )
     }
 }
 

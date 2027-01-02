@@ -40,13 +40,20 @@ fun Selector(
             Text("▾")
         }
     }
-    if (abierto) ModalBottomSheet(onDismissRequest = { abierto = false }) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding()) {
+    // Mismo panel de siempre, a media pantalla (estado parcial normal).
+    // El imePadding va en la hoja, no dentro del contenido: así la hoja
+    // entera sube sobre el teclado y se ve lo que se escribe en el buscador.
+    if (abierto) HojaModal({ abierto = false }, modifier = Modifier.imePadding()) {
+        // Filas de 52dp: título + buscador + 3 sugerencias + "+ Agregar"
+        // caben en media pantalla sin hacer scroll. Solo cambian al
+        // estándar de modales las esquinas, el padding y el buscador.
+        Column(Modifier.fillMaxHeight(0.5f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 12.dp)) {
             Text(etiqueta, fontSize = 20.sp)
-            OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                placeholder = { Text("Buscar") }, singleLine = true, shape = FormaCampo)
+            Spacer(Modifier.height(12.dp))
+            CampoFormulario(texto, { texto = it }, "Buscar", Modifier.fillMaxWidth())
+            Spacer(Modifier.height(4.dp))
             opciones.filter { normalizar(texto) in normalizar(it.nombre) }.take(3).forEach { o ->
-                Text(o.nombre, Modifier.fillMaxWidth().clickable { elegir(o.id); abierto = false }.padding(vertical = 14.dp), fontSize = 17.sp)
+                Box(Modifier.fillMaxWidth().height(52.dp).clickable { elegir(o.id); abierto = false }, contentAlignment = Alignment.CenterStart) { Text(o.nombre, fontSize = 17.sp) }
                 HorizontalDivider()
             }
             val repetido = opciones.any { normalizar(it.nombre) == normalizar(texto) }

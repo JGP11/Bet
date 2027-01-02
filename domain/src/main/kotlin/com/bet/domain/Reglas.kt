@@ -29,6 +29,11 @@ fun Boleto.puedeEliminar() = puedeEditarBoleto()
 fun Boleto.puedeVender() =
     estado() == EstadoBoleto.PENDIENTE && selecciones.any { it.resultado == Resultado.PENDIENTE }
 
+/** Se puede cerrar: todo resuelto, o una perdida que ya lo cierra. */
+fun Boleto.puedeLiquidar() = venta == null && pagoReal == null && !eliminado &&
+    (selecciones.none { it.resultado == Resultado.PENDIENTE } ||
+        selecciones.any { it.resultado == Resultado.PERDIDA })
+
 private fun Boleto.conResultado(id: Long, r: Resultado) =
     copy(selecciones = selecciones.map { if (it.id == id) it.copy(resultado = r) else it })
 

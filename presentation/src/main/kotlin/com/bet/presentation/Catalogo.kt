@@ -4,8 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,8 +24,8 @@ private fun detalle(f: Ficha): String {
     val datos = buildList {
         if (f.tipoEvento == TipoEvento.ENFRENTAMIENTO) add("Enfrentamiento")
         if (f.tipoEvento == TipoEvento.VARIOS_PARTICIPANTES) add("Varios participantes")
-        if (f.usaLinea) add("Usa línea")
-        if (f.esDeJugador) add("De jugador")
+        if (f.usaLinea) add("Línea")
+        if (f.esDeJugador) add("Jugador")
         if (f.oculto) add("Oculto")
     }
     return datos.joinToString(" · ")
@@ -98,7 +96,7 @@ private fun Fila(vm: BetViewModel, f: Ficha) {
                 DropdownMenuItem({ Text("Unir con…") }, { menu = false; unir = true })
                 DropdownMenuItem({ Text(if (f.oculto) "Mostrar" else "Ocultar") },
                     { menu = false; vm.hacer { vm.casos.catalogo.guardar(f.copy(oculto = !f.oculto)) } })
-                DropdownMenuItem({ Text("Eliminar") }, { menu = false; borrar = true })
+                DropdownMenuItem({ Text("Eliminar", color = Perdida) }, { menu = false; borrar = true })
             }
         }
     }
@@ -118,10 +116,10 @@ private fun Fila(vm: BetViewModel, f: Ficha) {
             }
         }
     } else Surface(
-        Modifier.fillMaxWidth().height(52.dp).clickable { menu = true },
+        Modifier.fillMaxWidth().height(AltoEstandar).clickable { menu = true },
         shape = FormaCampo, color = MaterialTheme.colorScheme.surface,
     ) {
-        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxHeight().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(f.nombre, fontSize = 16.sp, maxLines = 1)
                 if (detalle(f).isNotEmpty()) Text(detalle(f), fontSize = 11.sp, maxLines = 1)
@@ -135,46 +133,120 @@ private fun Fila(vm: BetViewModel, f: Ficha) {
 }
 
 @Composable
-private fun Marca(texto: String, activa: Boolean, cambiar: (Boolean) -> Unit) =
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(activa, cambiar)
-        Text(texto)
-    }
-
-@Composable
 private fun Editor(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
+    if (base.lista == Lista.PARTICIPANTE) {
+        EditorEquipo(vm, base, cerrar)
+        return
+    }
+    if (base.lista == Lista.MERCADO) {
+        // El mismo modal de mercado que en Nueva apuesta.
+        ModalMercado(base.nombre, base.usaLinea, base.esDeJugador, editando = base.id != 0L, cerrar) { nombre, linea, jugador ->
+            vm.hacer(cerrar) {
+                vm.casos.catalogo.guardar(base.copy(nombre = nombre, usaLinea = linea, esDeJugador = jugador))
+            }
+        }
+        return
+    }
+    if (base.lista == Lista.DEPORTE) {
+        // El mismo modal de deporte que en Nueva apuesta.
+        ModalDeporte(base.nombre, base.tipoEvento, editando = base.id != 0L, cerrar) { nombre, tipo ->
+            vm.hacer(cerrar) { vm.casos.catalogo.guardar(base.copy(nombre = nombre, tipoEvento = tipo)) }
+        }
+        return
+    }
     var f by remember { mutableStateOf(base) }
-    AlertDialog(
-        onDismissRequest = cerrar,
-        title = { Text(if (base.id == 0L) "Agregar" else "Editar") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(f.nombre, { f = f.copy(nombre = it.take(60)) }, label = { Text("Nombre") }, singleLine = true)
-                if (f.lista == Lista.DEPORTE) {
-                    // El tipo no cambia cuando el deporte ya existe.
-                    listOf("Enfrentamiento" to TipoEvento.ENFRENTAMIENTO, "Varios participantes" to TipoEvento.VARIOS_PARTICIPANTES)
-                        .forEach { (nombre, tipo) ->
-                            FilterChip(f.tipoEvento == tipo, { f = f.copy(tipoEvento = tipo) }, { Text(nombre) }, enabled = base.id == 0L)
-                        }
-                }
-                if (f.lista == Lista.MERCADO) {
-                    Marca("Usa línea", f.usaLinea) { f = f.copy(usaLinea = it) }
-                    Marca("Es de jugador", f.esDeJugador) { f = f.copy(esDeJugador = it) }
-                }
-                if (f.lista == Lista.PARTICIPANTE) {
-                    Text("Juega en", fontSize = 13.sp)
-                    val comps = vm.fichas.filter { it.lista == Lista.COMPETICION && it.deporteId == f.deporteId }
-                    comps.filter { it.id in f.competiciones }.forEach { c ->
-                        InputChip(true, { f = f.copy(competiciones = f.competiciones - c.id) }, { Text("${c.nombre}  ✕") })
+    Modal(
+        if (base.id == 0L) "Agregar" else "Editar", cerrar,
+        confirmar = { vm.hacer(cerrar) { vm.casos.catalogo.guardar(f) } },
+    ) {
+        CampoFormulario(f.nombre, { f = f.copy(nombre = it.take(60)) }, "Nombre", Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * Agregar o editar un equipo en hoja de alto según contenido: buscador y lista desplazable de
+ * competiciones con casillas, contador de seleccionadas y crear una
+ * competición nueva sin salir. Escala con muchas competiciones.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditorEquipo(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
+    HojaModal(cerrar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        EditorEquipoContenido(vm, base, cerrar)
+    }
+}
+
+/** Contenido de la hoja, separado para poder capturarlo en Paparazzi. */
+@Composable
+internal fun EditorEquipoContenido(vm: BetViewModel, base: Ficha, cerrar: () -> Unit) {
+    var f by remember { mutableStateOf(base) }
+    var texto by remember { mutableStateOf("") }
+    var creando by remember { mutableStateOf(false) }
+    var nombreNueva by remember { mutableStateOf("") }
+    val comps = vm.fichas.filter { it.lista == Lista.COMPETICION && it.deporteId == f.deporteId }
+    val visibles = comps.filter { normalizar(texto) in normalizar(it.nombre) }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(if (base.id == 0L) "Agregar equipo" else "Editar equipo", fontSize = 20.sp)
+            CampoFormulario(f.nombre, { f = f.copy(nombre = it.take(60)) }, "Nombre", Modifier.fillMaxWidth())
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                CampoFormulario(texto, { texto = it }, "Buscar competición", Modifier.fillMaxWidth())
+                Text(
+                    if (f.competiciones.size == 1) "1 seleccionada" else "${f.competiciones.size} seleccionadas",
+                    Modifier.fillMaxWidth(), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                )
+            }
+            // Máximo 3 competiciones visibles (3 filas de 48dp): el resto se
+            // desplaza dentro de la lista y la hoja no crece con más
+            // competiciones. Con menos de 3 se encoge sin dejar hueco.
+            LazyColumn(Modifier.heightIn(max = 144.dp)) {
+                if (visibles.isEmpty()) item { Text("No hay competiciones.") }
+                items(visibles, key = { it.id }) { c ->
+                    val marcada = c.id in f.competiciones
+                    Row(
+                        Modifier.fillMaxWidth().height(48.dp).clickable {
+                            f = f.copy(competiciones = if (marcada) f.competiciones - c.id else f.competiciones + c.id)
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(c.nombre, Modifier.weight(1f), fontSize = 16.sp)
+                        Checkbox(marcada, {
+                            f = f.copy(competiciones = if (it) f.competiciones + c.id else f.competiciones - c.id)
+                        })
                     }
-                    Selector("Agregar competición", comps.filter { it.id !in f.competiciones }.map { Elemento(it.id, it.nombre) },
-                        0, { f = f.copy(competiciones = f.competiciones + it) })
                 }
             }
-        },
-        confirmButton = { TextButton({ vm.hacer(cerrar) { vm.casos.catalogo.guardar(f) } }) { Text("Guardar") } },
-        dismissButton = { TextButton(cerrar) { Text("Cancelar") } },
-    )
+            if (creando) Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CampoFormulario(nombreNueva, { nombreNueva = it.take(60) }, "Nueva competición", Modifier.weight(1f))
+                Button({
+                    val nombre = nombreNueva.trim()
+                    if (nombre.isNotEmpty()) vm.hacer {
+                        val igual = vm.casos.catalogo.ver().firstOrNull {
+                            it.lista == Lista.COMPETICION && it.deporteId == f.deporteId &&
+                                normalizar(it.nombre) == normalizar(nombre)
+                        }
+                        if (igual == null) vm.casos.catalogo.guardar(Ficha(0, Lista.COMPETICION, nombre, f.deporteId))
+                        val creada = vm.casos.catalogo.ver().first {
+                            it.lista == Lista.COMPETICION && it.deporteId == f.deporteId &&
+                                normalizar(it.nombre) == normalizar(nombre)
+                        }
+                        f = f.copy(competiciones = f.competiciones + creada.id)
+                        nombreNueva = ""
+                        creando = false
+                    }
+                }, Modifier.height(AltoCampo), shape = FormaFormulario) { Text("Agregar") }
+            } else TextButton({ creando = true }) { Text("+ Nueva competición") }
+            Row(Modifier.fillMaxWidth(), Arrangement.End) {
+                TextButton(cerrar) { Text("Cancelar") }
+                TextButton({ vm.hacer(cerrar) { vm.casos.catalogo.guardar(f) } }) { Text("Guardar") }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
 }
 
 @Composable
@@ -192,16 +264,18 @@ private fun Union(vm: BetViewModel, origen: Ficha, cerrar: () -> Unit) {
         it.id != origen.id && it.lista == origen.lista && it.deporteId == origen.deporteId &&
             normalizar(texto) in normalizar(it.nombre)
     }.take(5)
-    AlertDialog(
-        onDismissRequest = cerrar,
-        title = { Text("Unir ${origen.nombre} con") },
-        text = {
-            Column {
-                OutlinedTextField(texto, { texto = it }, label = { Text("Buscar") }, singleLine = true)
-                opciones.forEach { o -> TextButton({ destino = o }) { Text(o.nombre) } }
-                if (opciones.isEmpty()) Text("No hay otro nombre para unir.")
+    // Elegir el destino ya es la acción: solo Cancelar, sin Guardar.
+    Modal("Unir ${origen.nombre} con", cerrar) {
+        CampoFormulario(texto, { texto = it }, "Buscar", Modifier.fillMaxWidth())
+        Column {
+            opciones.forEach { o ->
+                Box(
+                    Modifier.fillMaxWidth().height(AltoFilaModal).clickable { destino = o },
+                    contentAlignment = Alignment.CenterStart,
+                ) { Text(o.nombre, fontSize = 16.sp) }
+                HorizontalDivider()
             }
-        },
-        confirmButton = { TextButton(cerrar) { Text("Cancelar") } },
-    )
+            if (opciones.isEmpty()) Text("No hay otro nombre para unir.", Modifier.padding(vertical = 12.dp))
+        }
+    }
 }

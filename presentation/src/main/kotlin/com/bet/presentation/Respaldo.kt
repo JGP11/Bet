@@ -38,7 +38,8 @@ fun Respaldo(vm: BetViewModel) {
     }
     val abrir = rememberLauncherForActivityResult(OpenDocument()) { porRestaurar = it }
 
-    Tarjeta {
+    // Contenedor, no fila de lista: alto libre.
+    Tarjeta(alto = null) {
         Text(vm.dias?.let { "Último respaldo hace $it días" } ?: "Aún no hay respaldos")
         Button({ guardar.launch("bet-${LocalDate.now()}.json") }, Modifier.fillMaxWidth()) { Text("Guardar respaldo") }
         OutlinedButton({ abrir.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Text("Restaurar") }

@@ -39,12 +39,31 @@ class ApuestasTest {
         RegistrarApuesta(r)(apuesta(400, sel))
         val puntos = VerEvolucion(r)(1, "USD")
         assertEquals(Dinero(600), puntos.last().saldo)
-        assertEquals(3, puntos.size)
+        // Un punto por día: depósito y apuesta del mismo día dan su cierre.
+        assertEquals(1, puntos.size)
     }
 
     @Test fun mismoPartidoCompartenEvento() = runBlocking {
         val r = conSaldo()
         RegistrarApuesta(r)(apuesta(100, sel, sel.copy(objetivo = Objetivo.Visitante)))
         assertEquals(1, r.e.size)
+    }
+
+    @Test fun evolucionResumeElPrimerDiaEnSuCierre() = runBlocking {
+        // Caso real: depósitos pequeños y uno grande el primer día; sin
+        // resumir, el gráfico cae en vertical en el borde izquierdo.
+        val r = Memoria()
+        fun deposito(monto: Long, dia: Int, hora: Int) = Movimiento(
+            1, Movimiento.Tipo.DEPOSITO, Dinero(monto), moneda = "USD",
+            fecha = java.time.LocalDateTime.of(2026, 12, dia, hora, 0),
+        )
+        r.guardar(deposito(300, 27, 9))
+        r.guardar(deposito(100, 27, 10))
+        r.guardar(deposito(21500, 27, 11))
+        r.guardar(deposito(300, 29, 9))
+        val puntos = VerEvolucion(r)(1, "USD")
+        assertEquals(2, puntos.size)
+        assertEquals(Dinero(21900), puntos.first().saldo)
+        assertEquals(Dinero(22200), puntos.last().saldo)
     }
 }

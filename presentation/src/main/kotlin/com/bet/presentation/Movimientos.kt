@@ -47,8 +47,8 @@ fun Linea(vm: BetViewModel, m: Movimiento) {
     var borrar by remember { mutableStateOf(false) }
     val deposito = m.tipo == Movimiento.Tipo.DEPOSITO
     Box {
-        Surface(Modifier.fillMaxWidth().clickable { menu = true }, shape = RoundedCornerShape(12.dp)) {
-            Row(Modifier.padding(16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Surface(Modifier.fillMaxWidth().height(AltoEstandar).clickable { menu = true }, shape = FormaCampo) {
+            Row(Modifier.fillMaxHeight().padding(horizontal = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(if (deposito) "Depósito" else "Retiro")
                     val nota = if (m.nota.isBlank()) "" else " · ${m.nota}"
@@ -57,9 +57,12 @@ fun Linea(vm: BetViewModel, m: Movimiento) {
                 Text((if (deposito) "+" else "−") + m.monto.texto())
             }
         }
-        DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem({ Text("Editar") }, { menu = false; editar = true })
-            DropdownMenuItem({ Text("Eliminar") }, { menu = false; borrar = true })
+        // Anclado al borde derecho de la tarjeta, no al izquierdo.
+        Box(Modifier.align(Alignment.TopEnd)) {
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("Editar") }, { menu = false; editar = true })
+                DropdownMenuItem({ Text("Eliminar", color = Perdida) }, { menu = false; borrar = true })
+            }
         }
     }
     if (editar) EditorMovimiento(vm, m) { editar = false }
@@ -76,37 +79,37 @@ fun EditorMovimiento(vm: BetViewModel, base: Movimiento, cerrar: () -> Unit) {
     var fecha by remember { mutableStateOf(base.fecha ?: LocalDateTime.now()) }
     var calendario by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = cerrar,
-        title = { Text(if (base.id != 0L) "Editar movimiento" else if (tipo == Movimiento.Tipo.DEPOSITO) "Nuevo depósito" else "Nuevo retiro") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (base.id != 0L) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(tipo == Movimiento.Tipo.DEPOSITO, { tipo = Movimiento.Tipo.DEPOSITO }, { Text("Depósito") })
-                    FilterChip(tipo == Movimiento.Tipo.RETIRO, { tipo = Movimiento.Tipo.RETIRO }, { Text("Retiro") })
-                }
-                OutlinedTextField(monto, { monto = it }, label = { Text("Monto") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), fontSize = 17.sp)
-                    Box(Modifier.clickable { calendario = true }.padding(start = SEPARACION, top = 8.dp, bottom = 8.dp, end = 12.dp)) {
-                        Icon(IconoCalendario, "Abrir calendario")
-                    }
-                }
-                OutlinedTextField(nota, { nota = it.take(100) }, label = { Text("Nota (opcional)") }, singleLine = true)
+    Modal(
+        if (base.id != 0L) "Editar movimiento" else if (tipo == Movimiento.Tipo.DEPOSITO) "Nuevo depósito" else "Nuevo retiro",
+        cerrar,
+        confirmar = {
+            val d = leerDinero(monto)
+            if (d == null) vm.aviso = "Monto no válido"
+            else vm.hacer(cerrar) {
+                vm.avisarSiNegativo(vm.casos.guardarMovimiento(base.copy(tipo = tipo, monto = d, fecha = fecha, nota = nota)))
             }
         },
-        confirmButton = {
-            TextButton({
-                val d = leerDinero(monto)
-                if (d == null) vm.aviso = "Monto no válido"
-                else vm.hacer(cerrar) {
-                    vm.avisarSiNegativo(vm.casos.guardarMovimiento(base.copy(tipo = tipo, monto = d, fecha = fecha, nota = nota)))
-                }
-            }) { Text("Guardar") }
-        },
-        dismissButton = { TextButton(cerrar) { Text("Cancelar") } },
-    )
+    ) {
+        if (base.id != 0L) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(tipo == Movimiento.Tipo.DEPOSITO, { tipo = Movimiento.Tipo.DEPOSITO }, { Text("Depósito") })
+            FilterChip(tipo == Movimiento.Tipo.RETIRO, { tipo = Movimiento.Tipo.RETIRO }, { Text("Retiro") })
+        }
+        CampoFormulario(monto, { monto = it }, "Monto", Modifier.fillMaxWidth(), numerico = true)
+        // Fecha con padding-start de 16dp: se alinea con el texto dentro de
+        // las cajitas, no con su borde. El icono va pegado a la fecha y
+        // tocar cualquiera de los dos abre el calendario.
+        Row(
+            Modifier.fillMaxWidth().height(AltoFilaModal)
+                .clickable { calendario = true }
+                .padding(start = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), fontSize = 17.sp)
+            Icon(IconoCalendario, "Abrir calendario")
+        }
+        CampoFormulario(nota, { nota = it.take(100) }, "Nota (opcional)", Modifier.fillMaxWidth())
+    }
     if (calendario) Calendario(fecha.toLocalDate(), { calendario = false }) {
         fecha = LocalDateTime.of(it, fecha.toLocalTime())
         calendario = false
@@ -117,10 +120,8 @@ fun EditorMovimiento(vm: BetViewModel, base: Movimiento, cerrar: () -> Unit) {
 @Composable
 fun Calendario(actual: LocalDate, cerrar: () -> Unit, elegir: (LocalDate) -> Unit) {
     var mes by remember { mutableStateOf(YearMonth.from(actual)) }
-    AlertDialog(
-        onDismissRequest = cerrar,
-        confirmButton = { TextButton(cerrar) { Text("Cancelar") } },
-        text = {
+    // Elegir el día ya es la acción: solo Cancelar, sin Guardar.
+    Modal(null, cerrar) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton({ mes = mes.minusMonths(1) }) { Text("‹", fontSize = 22.sp) }
@@ -148,8 +149,7 @@ fun Calendario(actual: LocalDate, cerrar: () -> Unit, elegir: (LocalDate) -> Uni
                     }
                 }
             }
-        },
-    )
+    }
 }
 
 @Composable

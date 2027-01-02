@@ -37,14 +37,25 @@ data class EventoE(
 data class BoletoE(
     @PrimaryKey val id: Long, val cuentaId: Long, val moneda: String, val centimos: Long, val cuota: String,
     val gratis: Boolean, val creado: String, val nota: String, val eliminado: Boolean,
+    // Fase 4: venta, pago real y marca de editado. Nulos si no aplica.
+    val ventaCentimos: Long? = null, val pagoRealCentimos: Long? = null,
+    @ColumnInfo(defaultValue = "0") val editado: Boolean = false,
 )
 
-/** En esta fase todas las selecciones están pendientes; la fase 4 guarda resultados. */
 @Entity(tableName = "seleccion", primaryKeys = ["boletoId", "id"])
 data class SeleccionE(
     val boletoId: Long, val id: Long, val eventoId: Long, val mercadoId: Long,
     val usaLinea: Boolean, val esDeJugador: Boolean, val objetivo: String, val ids: String,
     val cuota: String, val linea: String, val enVivo: Boolean,
+    @ColumnInfo(defaultValue = "'PENDIENTE'") val resultado: String = "PENDIENTE",
+)
+
+/** Historial de Corregir: valor anterior y motivo, con fecha. */
+@Entity(tableName = "correccion")
+data class CorreccionE(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val boletoId: Long, val campo: String, val valorAnterior: String,
+    val motivo: String, val fecha: String,
 )
 
 @Dao
@@ -56,6 +67,17 @@ interface BetDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun poner(b: BoletoE)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun poner(s: SeleccionE)
     @Query("DELETE FROM seleccion WHERE boletoId = :id") suspend fun quitarSelecciones(id: Long)
+    @Insert suspend fun poner(c: CorreccionE)
+    @Query("SELECT * FROM correccion ORDER BY id") suspend fun correcciones(): List<CorreccionE>
+    @Query("DELETE FROM correccion") suspend fun vaciarCorrecciones()
+    @Query("DELETE FROM correccion WHERE boletoId = :id") suspend fun quitarCorrecciones(id: Long)
+    @Query("DELETE FROM boleto WHERE id = :id") suspend fun quitarBoleto(id: Long)
+
+    /** Borrado definitivo desde la papelera: boleto, selecciones y correcciones. */
+    @Transaction
+    suspend fun eliminarDefinitivo(id: Long) {
+        quitarSelecciones(id); quitarCorrecciones(id); quitarBoleto(id)
+    }
     @Query("DELETE FROM evento") suspend fun vaciarEventos()
     @Query("DELETE FROM boleto") suspend fun vaciarBoletos()
     @Query("DELETE FROM seleccion") suspend fun vaciarSelecciones()
@@ -66,12 +88,6 @@ interface BetDao {
         poner(boleto)
         quitarSelecciones(boleto.id)
         selecciones.forEach { poner(it) }
-    }
-
-    @Transaction
-    suspend fun reemplazarApuestas(e: List<EventoE>, b: List<BoletoE>, s: List<SeleccionE>) {
-        vaciarEventos(); vaciarBoletos(); vaciarSelecciones()
-        e.forEach { poner(it) }; b.forEach { poner(it) }; s.forEach { poner(it) }
     }
 
     @Query("SELECT * FROM ficha") suspend fun fichas(): List<FichaE>
@@ -128,25 +144,37 @@ interface BetDao {
     @Query("DELETE FROM cuenta") suspend fun vaciarCuentas()
     @Query("DELETE FROM movimiento") suspend fun vaciarMovimientos()
 
+    /**
+     * Restaurar un respaldo es todo o nada: una sola transacción para
+     * apuestas, cuentas, catálogo y movimientos. Si algo falla al insertar,
+     * Room revierte y los datos actuales quedan intactos.
+     */
     @Transaction
-    suspend fun reemplazar(
-        cuentas: List<CuentaE>, monedas: List<MonedaE>, movimientos: List<MovimientoE>,
-        fichas: List<FichaE>, vinculos: List<FichaCompeticionE>,
+    suspend fun reemplazarTodo(
+        eventos: List<EventoE>, boletos: List<BoletoE>, selecciones: List<SeleccionE>,
+        correcciones: List<CorreccionE>, cuentas: List<CuentaE>, monedas: List<MonedaE>,
+        movimientos: List<MovimientoE>, fichas: List<FichaE>, vinculos: List<FichaCompeticionE>,
     ) {
-        vaciarVinculos()
-        vaciarFichas()
-        fichas.forEach { poner(it) }
-        vinculos.forEach { vincular(it) }
-        vaciarMovimientos()
-        vaciarCuentas()
-        vaciarMonedas()
+        vaciarCorrecciones(); vaciarEventos(); vaciarBoletos(); vaciarSelecciones()
+        vaciarVinculos(); vaciarFichas(); vaciarMovimientos(); vaciarCuentas(); vaciarMonedas()
+
         cuentas.forEach { insertar(it) }
         monedas.forEach { insertar(it) }
         movimientos.forEach { insertar(it) }
+        fichas.forEach { poner(it) }
+        vinculos.forEach { vincular(it) }
+        eventos.forEach { poner(it) }
+        boletos.forEach { poner(it) }
+        selecciones.forEach { poner(it) }
+        correcciones.forEach { poner(it) }
     }
 }
 
-@Database(entities = [EventoE::class, BoletoE::class, SeleccionE::class, MonedaE::class, CuentaE::class, MovimientoE::class, FichaE::class, FichaCompeticionE::class], version = 5, exportSchema = false)
+@Database(
+    entities = [EventoE::class, BoletoE::class, SeleccionE::class, CorreccionE::class, MonedaE::class,
+        CuentaE::class, MovimientoE::class, FichaE::class, FichaCompeticionE::class],
+    version = 6, exportSchema = false,
+)
 abstract class BetDb : RoomDatabase() {
     abstract fun dao(): BetDao
 }

@@ -73,6 +73,7 @@ fun Principal(vm: BetViewModel) {
                                         ruta == "detalle" -> r?.cuenta?.nombre.orEmpty()
                     ruta == "historial" -> "Movimientos"
                     ruta == "respaldo" -> "Respaldo"
+                    ruta == "papelera" -> "Papelera"
                     ruta == "apariencia" -> "Apariencia"
                     ruta == "catalogo" -> tituloCatalogo(vm)
                     else -> "Ajustes"
@@ -82,17 +83,50 @@ fun Principal(vm: BetViewModel) {
             if (ruta == "boleto") Box {
                 var opciones by remember { mutableStateOf(false) }
                 var quitar by remember { mutableStateOf(false) }
+                var vendiendo by remember { mutableStateOf(false) }
+                var corrigiendoCobro by remember { mutableStateOf(false) }
                 val b = vm.apuestas.boletos.firstOrNull { it.id == boletoId }
                 IconButton({ opciones = true }) { Icon(IconoMas, "Opciones") }
                 DropdownMenu(opciones, { opciones = false }) {
-                    DropdownMenuItem({ Text("Editar datos del boleto") }, {
-                        opciones = false
-                        b?.let { editarBoleto(vm, it, -1); ruta = "apuesta" }
-                    })
-                    DropdownMenuItem({ Text("Eliminar boleto") }, { opciones = false; quitar = true })
+                    if (b != null && b.selecciones.any { it.resultado == Resultado.PENDIENTE }) {
+                        DropdownMenuItem({ Text("Editar datos del boleto") }, {
+                            opciones = false
+                            editarBoleto(vm, b, -1); ruta = "apuesta"
+                        })
+                    }
+                    if (b != null && b.puedeVender()) {
+                        DropdownMenuItem({ Text("Vender boleto") }, {
+                            opciones = false; vendiendo = true
+                        })
+                    }
+                    if (b != null && (b.venta != null || b.pagoReal != null)) {
+                        DropdownMenuItem({ Text("Corregir retorno") }, {
+                            opciones = false; corrigiendoCobro = true
+                        })
+                    }
+                    if (b != null && b.puedeEliminar()) {
+                        DropdownMenuItem({ Text("Eliminar boleto", color = Perdida) }, {
+                            opciones = false; quitar = true
+                        })
+                    }
                 }
-                if (quitar && b != null) Confirmar("¿Eliminar esta apuesta? El monto vuelve al saldo.", { quitar = false }) {
+                if (quitar && b != null) Confirmar(
+                    "¿Eliminar esta apuesta? Va a la papelera y el monto vuelve al saldo.",
+                    { quitar = false },
+                ) {
                     vm.hacer({ ruta = "" }) { vm.casos.borrarApuesta(b) }
+                }
+                if (vendiendo && b != null) ModalVender(cerrar = { vendiendo = false }) { cobrado ->
+                    vm.hacer({ vendiendo = false }) { vm.casos.venderBoleto(b, cobrado) }
+                }
+                if (corrigiendoCobro && b != null) ModalCorregir(
+                    etiquetaImporte = if (b.venta != null) "Cobrado" else "Retorno",
+                    importeInicial = (b.venta ?: b.pagoReal)?.editable().orEmpty(),
+                    cerrar = { corrigiendoCobro = false },
+                ) { importe, clave, motivo ->
+                    if (importe != null) vm.hacer({ corrigiendoCobro = false }) {
+                        vm.casos.corregirCobro(b, importe, clave, motivo)
+                    }
                 }
             }
             if (ruta == "detalle") Box {
@@ -103,7 +137,7 @@ fun Principal(vm: BetViewModel) {
                         menu = false
                         r?.let { vm.hacer { vm.casos.quitarMoneda(it.cuenta, vm.monedaAbierta) } }
                     })
-                    DropdownMenuItem({ Text("Eliminar cuenta") }, { menu = false; borrar = true })
+                    DropdownMenuItem({ Text("Eliminar cuenta", color = Perdida) }, { menu = false; borrar = true })
                 }
             }
         }
@@ -129,15 +163,17 @@ fun Principal(vm: BetViewModel) {
                                         ruta == "historial" -> Historial(vm)
                     ruta == "detalle" -> r?.let { Detalle(vm, it) { vm.verHistorial(it.cuenta.id, null); ruta = "historial" } }
                     ruta == "respaldo" -> Respaldo(vm)
+                    ruta == "papelera" -> Papelera(vm)
                     ruta == "apariencia" -> Apariencia(vm)
                     ruta == "catalogo" -> Catalogo(vm)
                     else -> {
-                        Opcion(IconoCuentas, "Cuentas", "Saldos, depósitos y retiros") { ruta = "cuentas" }
-                                                Opcion(IconoCatalogo, "Catálogo", "Deportes, equipos, mercados y casas") {
+                        Opcion(IconoCuentas, "Cuentas") { ruta = "cuentas" }
+                                                Opcion(IconoCatalogo, "Catálogo") {
                             vm.deporteAbierto = 0; vm.listaAbierta = null; ruta = "catalogo"
                         }
-                        Opcion(IconoColor, "Apariencia", "Color de la app") { ruta = "apariencia" }
-                        Opcion(IconoRespaldo, "Respaldo", "Guardar y restaurar tus datos") { ruta = "respaldo" }
+                        Opcion(IconoColor, "Apariencia") { ruta = "apariencia" }
+                        Opcion(IconoRespaldo, "Respaldo") { ruta = "respaldo" }
+                        Opcion(IconoPapelera, "Papelera") { ruta = "papelera" }
                     }
                 }
             }
@@ -161,6 +197,7 @@ fun Principal(vm: BetViewModel) {
                         Icon(IconoBoletoNuevo, "Nueva apuesta", Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.onPrimary)
                     }
                 },
+                label = { Text("Nueva") },
             )
             ir("Consultas", IconoConsultas)
             ir("Ajustes", IconoAjustes)

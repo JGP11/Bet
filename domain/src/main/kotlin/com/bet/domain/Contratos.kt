@@ -17,6 +17,10 @@ interface Repositorio {
     suspend fun boletos(): List<Boleto>
     suspend fun eventos(): List<Evento>
     suspend fun guardarApuesta(boleto: Boleto, eventosNuevos: List<Evento>)
+    /** Historial de correcciones (Corregir con clave y motivo). */
+    suspend fun guardarCorrecciones(correcciones: List<Correccion>) {}
+    /** Borrado definitivo desde la papelera, con selecciones y correcciones. */
+    suspend fun borrarBoletoDefinitivo(id: Long) {}
     suspend fun exportar(): String
     suspend fun importar(texto: String)
 }
@@ -43,6 +47,12 @@ interface Preferencias {
     fun guardarColor(color: Int) {}
     fun verGrafico(): Boolean = false
     fun guardarVerGrafico(ver: Boolean) {}
+    /** Periodo del gráfico de Inicio: 7, 30 o 0 (todo). */
+    fun diasGrafico(): Int = 0
+    fun guardarDiasGrafico(dias: Int) {}
+    /** Día (epoch day) del último aviso de respaldo; 0 si nunca se avisó. */
+    fun ultimoAvisoRespaldo(): Long = 0
+    fun guardarAvisoRespaldo(dia: Long) {}
 }
 
 /** Acepta "10", "10,5" o "10.50"; null si no es un importe positivo. */
@@ -62,3 +72,10 @@ fun Dinero.texto(): String {
 
 /** Para rellenar un campo: sin separador de miles. */
 fun Dinero.editable(): String = BigDecimal.valueOf(centimos, 2).toPlainString().replace('.', ',')
+
+/** Como leerDinero, pero acepta cero: un retorno o una venta pueden ser 0. */
+fun leerDineroOCero(texto: String): Dinero? {
+    val t = texto.trim().replace(',', '.')
+    if (!Regex("\\d{1,12}(\\.\\d{1,2})?").matches(t)) return null
+    return Dinero(BigDecimal(t).movePointRight(2).longValueExact())
+}

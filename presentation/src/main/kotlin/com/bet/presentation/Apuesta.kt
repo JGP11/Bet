@@ -330,6 +330,13 @@ fun colorEstado(e: EstadoBoleto) = when (e) {
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
+/** Solo el estado del ticket: mismo criterio, color más intenso. */
+fun colorEstadoTicket(e: EstadoBoleto) = when (e) {
+    EstadoBoleto.GANADA, EstadoBoleto.MEDIA_GANADA -> GananciaIntensa
+    EstadoBoleto.PERDIDA, EstadoBoleto.MEDIA_PERDIDA -> PerdidaIntensa
+    else -> NeutroIntenso
+}
+
 fun textoResultado(r: Resultado) = when (r) {
     Resultado.PENDIENTE -> "Pendiente"
     Resultado.GANADA -> "Ganada"
@@ -375,7 +382,7 @@ fun Boletin(
                         Modifier.weight(1f), fontSize = 12.sp, maxLines = 1,
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(textoEstado(b.estado()), fontSize = 12.sp, color = colorEstado(b.estado()))
+                    Text(textoEstado(b.estado()), fontSize = 14.sp, color = colorEstadoTicket(b.estado()), maxLines = 1)
                     opciones?.invoke()
                 }
                 Text("${b.monto.texto()} ${b.moneda}", fontSize = 20.sp)

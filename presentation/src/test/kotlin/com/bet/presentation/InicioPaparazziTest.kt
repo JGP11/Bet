@@ -250,7 +250,14 @@ class InicioPaparazziTest {
             )
         )
         vm.fichas = fichasEjemplo
-        val boletos = (1L..5L).map { boletoEjemplo.copy(id = it) }
+        // Cinco boletos: en Inicio solo deben verse 3, con o sin gráfico.
+        // El primero ganado, para ver el estado del ticket en la captura.
+        val boletos = (1L..5L).map {
+            if (it == 1L) boletoEjemplo.copy(
+                id = it,
+                selecciones = boletoEjemplo.selecciones.map { s -> s.copy(resultado = Resultado.GANADA) },
+            ) else boletoEjemplo.copy(id = it)
+        }
         vm.apuestas = Apuestas(boletos, mapOf(1L to eventoEjemplo))
         vm.evolucion = listOf(
             Punto(LocalDate.of(2026, 12, 1), Dinero(18000)),

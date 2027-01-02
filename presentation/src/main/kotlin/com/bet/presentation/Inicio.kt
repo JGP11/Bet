@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -45,7 +44,7 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
         return
     }
     // El gráfico vive dentro del panel y se puede ocultar; la elección y el
-    // periodo se recuerdan. Cerrado, la pantalla se rellena con más registros.
+    // periodo se recuerdan. En Inicio siempre se ven 3 apuestas.
     Surface(Modifier.fillMaxWidth(), shape = FormaCampo, color = MaterialTheme.colorScheme.surface) {
         Column {
             Surface(color = MaterialTheme.colorScheme.primary) {
@@ -83,7 +82,7 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
             }
         }
     }
-    val ultimas = vm.apuestas.boletos.take(if (vm.verGrafico) 3 else 5)
+    val ultimas = vm.apuestas.boletos.take(3)
     if (ultimas.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text("Últimas apuestas")
         TextButton(verTodas) { Text("Ver todas") }
@@ -92,8 +91,8 @@ fun Inicio(vm: BetViewModel, abrir: (Long) -> Unit, verTodas: () -> Unit) {
 }
 
 /**
- * Línea suavizada entre los puntos diarios, dentro de un marco redondeado
- * visible: rayas punteadas de referencia y sus valores sin centavos en una
+ * Línea suavizada entre los puntos diarios, con solo el borde izquierdo y
+ * el del piso visibles: rayas punteadas de referencia y sus valores sin centavos en una
  * franja propia dentro del marco, para que la línea no los tape. Todo el
  * dibujo se recorta al marco: nada se superpone sobre el saldo, las fechas
  * ni los botones de periodo. La escala es el rango de los datos con
@@ -219,14 +218,16 @@ private fun Grafico(puntos: List<Punto>) {
                     drawCircle(linea, radius = 5.dp.toPx(), center = pts[i])
                 }
             }
-            // Borde del marco visible, sobre el recorte.
+            // Solo el borde izquierdo y el del piso, sobre el recorte.
             val trazo = 1.5.dp.toPx()
-            drawRoundRect(
-                marco,
-                topLeft = Offset(trazo / 2, trazo / 2),
-                size = Size(size.width - trazo, size.height - trazo),
-                cornerRadius = CornerRadius(radioMarco),
-                style = Stroke(width = trazo),
+            drawLine(
+                marco, Offset(trazo / 2, 0f), Offset(trazo / 2, size.height),
+                strokeWidth = trazo,
+            )
+            drawLine(
+                marco, Offset(0f, size.height - trazo / 2),
+                Offset(size.width, size.height - trazo / 2),
+                strokeWidth = trazo,
             )
         }
         val fechas = listOfNotNull(
